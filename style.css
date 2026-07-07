@@ -1,4 +1,4 @@
-/* ===== 基础重置 ===== */
+﻿/* ===== 基础重置 ===== */
 * {
   margin: 0;
   padding: 0;
@@ -101,6 +101,12 @@ body {
 
 .primary-btn:active {
   background: #1e5ab5;
+}
+
+.primary-btn:disabled,
+.secondary-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .secondary-btn {
@@ -408,3 +414,4 @@ body {
   font-size: 10px;
   color: #555;
 }
+

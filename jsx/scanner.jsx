@@ -1,38 +1,55 @@
-// scanner.jsx — 字体扫描 ExtendScript
+﻿// scanner.jsx — 字体扫描 ExtendScript
 
 function scanFonts() {
-    var doc = app.activeDocument;
-    if (!doc) return "ERROR:NO_DOCUMENT";
+    var doc;
+    try {
+        if (!app.documents || app.documents.length === 0) return "ERROR:NO_DOCUMENT";
+        doc = app.activeDocument;
+    } catch (e) {
+        return "ERROR:NO_DOCUMENT";
+    }
 
     var list = [];
     var textCount = 0;
     var totalLayers = 0;
 
-    function walk(lyrs) {
+    function has(arr, val) {
+        for (var i = 0; i < arr.length; i++) {
+            if (arr[i] === val) return true;
+        }
+        return false;
+    }
+
+    function isLayerVisible(layer, parentVisible) {
+        var ownVisible = true;
+        try { ownVisible = layer.visible; } catch (e) {}
+        return parentVisible && ownVisible;
+    }
+
+    function walk(lyrs, parentVisible) {
         for (var i = 0; i < lyrs.length; i++) {
             var l = lyrs[i];
             totalLayers++;
+            var layerVisible = isLayerVisible(l, parentVisible);
 
             if (l.typename == "LayerSet") {
-                walk(l.layers);
+                walk(l.layers, layerVisible);
                 continue;
             }
 
-            // 判断是否为文本图层：检查 textItem 属性是否存在
-            if (l.textItem && l.textItem.font) {
-                textCount++;
-                try {
+            try {
+                if (l.textItem && l.textItem.font) {
+                    textCount++;
                     var fn = l.textItem.font;
-                    if (fn && list.indexOf(fn) === -1) list.push(fn);
-                } catch (e) {}
-            }
+                    if (fn && !has(list, fn)) list.push(fn);
+                }
+            } catch (e) {}
         }
     }
 
-    walk(doc.layers);
+    walk(doc.layers, true);
 
     if (list.length === 0) {
-        // 返回调试信息：图层总数和文本图层数
         return "DEBUG:" + totalLayers + ":" + textCount;
     }
     return doc.name + "|||" + list.join("|||");

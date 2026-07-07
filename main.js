@@ -39,14 +39,15 @@
   document.getElementById("btnScan").addEventListener("click",function(){
     clearOutput();setStatus(true,"扫描中…");
     var s=["(function(){",
-      '  var doc = app.activeDocument; if (!doc) return "ERROR:NO_DOCUMENT";',
-      '  var installedFonts = {};',
-      '  try { var af = app.fonts; for (var k = 0; k < af.length; k++) { try { var tf = af[k]; if (tf.postScriptName) installedFonts[tf.postScriptName] = true; if (tf.name) installedFonts[tf.name] = true; } catch (e) {} } } catch (e) {}',
+      '  var doc; try { if (!app.documents || app.documents.length === 0) return "ERROR:NO_DOCUMENT"; doc = app.activeDocument; } catch (e) { return "ERROR:NO_DOCUMENT"; }',
+      '  var installedFonts = {}, hasFontList = false;',
+      '  try { var af = app.fonts; if (af && af.length > 0) { hasFontList = true; for (var k = 0; k < af.length; k++) { try { var tf = af[k]; if (tf.postScriptName) installedFonts[tf.postScriptName] = true; if (tf.name) installedFonts[tf.name] = true; if (tf.family) installedFonts[tf.family] = true; } catch (e) {} } } } catch (e) { hasFontList = false; }',
       '  var list = [], visMap = {}, textCount = 0, totalLayers = 0;',
       '  function has(arr,val){ for(var k=0;k<arr.length;k++) if(arr[k]==val) return true; return false; }',
-      '  function mergeVis(fn,isVis){ if(!installedFonts[fn]){visMap[fn]="missing";return;} var cur=visMap[fn]; if(!cur){visMap[fn]=isVis?"visible":"hidden";return;} if(cur==="visible"&&!isVis)visMap[fn]="mixed"; if(cur==="hidden"&&isVis)visMap[fn]="mixed"; }',
-      '  function walk(lyrs){ for(var i=0;i<lyrs.length;i++){ var l=lyrs[i]; totalLayers++; if(l.typename=="LayerSet"){walk(l.layers);continue;} try{ if(l.textItem&&l.textItem.font){ textCount++; var fn=l.textItem.font; if(fn&&!has(list,fn)) list.push(fn); mergeVis(fn,l.visible); } }catch(e){} } }',
-      '  walk(doc.layers); if(list.length===0) return "DEBUG:"+totalLayers+":"+textCount;',
+      '  function isLayerVisible(l,parentVisible){ var own=true; try{ own=l.visible; }catch(e){} return parentVisible && own; }',
+      '  function mergeVis(fn,isVis){ if(hasFontList && !installedFonts[fn]){visMap[fn]="missing";return;} var cur=visMap[fn]; if(!cur){visMap[fn]=isVis?"visible":"hidden";return;} if(cur==="missing")return; if(cur!== (isVis?"visible":"hidden"))visMap[fn]="mixed"; }',
+      '  function walk(lyrs,parentVisible){ for(var i=0;i<lyrs.length;i++){ var l=lyrs[i]; totalLayers++; var layerVisible=isLayerVisible(l,parentVisible); if(l.typename=="LayerSet"){walk(l.layers,layerVisible);continue;} try{ if(l.textItem&&l.textItem.font){ textCount++; var fn=l.textItem.font; if(fn&&!has(list,fn)) list.push(fn); mergeVis(fn,layerVisible); } }catch(e){} } }',
+      '  walk(doc.layers,true); if(list.length===0) return "DEBUG:"+totalLayers+":"+textCount;',
       '  var docPath=""; try{docPath=doc.fullName.fsName||doc.fullName.toString();}catch(e){}',
       '  var out=[docPath,doc.name]; for(var j=0;j<list.length;j++){ var fn=list[j]; out.push(fn+":"+(visMap[fn]||"visible")); }',
       '  return out.join("|||");',
@@ -127,7 +128,7 @@
       "function U32($b,$i){([int]$b[$i] -shl 24) -bor ([int]$b[$i+1] -shl 16) -bor ([int]$b[$i+2] -shl 8) -bor [int]$b[$i+3]}",
       "function Tag($b,$i){[Text.Encoding]::ASCII.GetString($b,$i,4)}",
       "function Norm($s){if($null -eq $s){return ''};[regex]::Replace($s.ToLowerInvariant(),'[^a-z0-9\\u4e00-\\u9fff]+','')}",
-"function IsWeakKey($k){if([string]::IsNullOrWhiteSpace($k)){return $true};$weak=@('regular','bold','italic','light','medium','thin','heavy','black','book','roman','oblique','semibold','demibold','condensed','normal');return ($k.Length -lt 6 -or $weak -contains $k)}",
+      "function IsWeakKey($k){if([string]::IsNullOrWhiteSpace($k)){return $true};$weak=@('regular','bold','italic','light','medium','thin','heavy','black','book','roman','oblique','semibold','demibold','condensed','normal');return ($k.Length -lt 6 -or $weak -contains $k)}",
       "function DecodeName($bytes,$platform){if($platform -eq 0 -or $platform -eq 3){[Text.Encoding]::BigEndianUnicode.GetString($bytes).Trim([char]0)}else{[Text.Encoding]::Default.GetString($bytes).Trim([char]0)}}",
       "function ReadFontNames($path){",
       "  $b=[IO.File]::ReadAllBytes($path);$offsets=@(0)",
@@ -201,7 +202,8 @@
   });
 
   document.getElementById("btnExport").addEventListener("click",function(){
-    var h=document.getElementById("saveHint");
+    var h=document.getElementById("saveHint"), exportBtn=this;
+    if(exportBtn.disabled)return;
     savePath=trimText(document.getElementById("savePath").value);
     if(!savePath||savePath.indexOf("（")===0){h.textContent="请先选择导出文件夹";h.className="save-hint error";return}
     if(lastFonts.length===0){h.textContent="没有可导出的字体";h.className="save-hint error";return}
@@ -209,6 +211,7 @@
     var name=safeFileName(lastDocName),dest=joinPath(savePath,name+"_Fonts");
     try{cep.fs.makedir(dest)}catch(e){}
     try{
+      exportBtn.disabled=true;
       exportTimerStart=(new Date()).getTime();
       h.textContent="导出中… 请勿收起选项卡";h.className="save-hint";setStatus(true,"导出中…");setExportProgress(0,"prepare");
       var work=getWorkDir(),stamp=(new Date()).getTime(),fontsFile=joinPath(work,"fonts_"+stamp+".txt"),
@@ -239,7 +242,7 @@
           if(rd&&!rd.err&&rd.data){
             clearInterval(timer);
             var data=JSON.parse(rd.data.replace(/^\uFEFF/,""));
-            if(!data.ok){h.textContent="导出失败";h.className="save-hint error";log("导出失败: "+data.error,"error");setStatus(false,"导出失败");return}
+            if(!data.ok){exportBtn.disabled=false;h.textContent="导出失败";h.className="save-hint error";log("导出失败: "+data.error,"error");setStatus(false,"导出失败");return}
             var miss=data.missing||[];
             var used=formatDuration((new Date()).getTime()-exportTimerStart);
             setExportProgress(100,"done");
@@ -247,20 +250,20 @@
             log("字体文件已导出到: "+data.dest,"success");
             log("导出用时: "+used,"success");
             if(miss.length){log("未找到字体文件: "+miss.join(", "),"error")}
-            setStatus(true,"导出完成 — "+data.copied+" 个文件");
+            setStatus(true,"导出完成 — "+data.copied+" 个文件");exportBtn.disabled=false;
           }else if((new Date()).getTime()-started>120000){
             clearInterval(timer);
             var lr=readUtf8File(logFile),detail=lr&&!lr.err&&lr.data?(" 日志: "+lr.data.replace(/\s+/g," ").slice(0,220)):"";
             h.textContent="导出超时";h.className="save-hint error";setStatus(false,"导出超时");
-            log("导出超时，后台进程"+(sawStarted?"已启动但未返回结果。":"可能没有启动。")+detail,"error")
+            log("导出超时，后台进程"+(sawStarted?"已启动但未返回结果。":"可能没有启动。")+detail,"error");exportBtn.disabled=false
           }
         }catch(pollErr){
           if((new Date()).getTime()-started>120000){
-            clearInterval(timer);h.textContent="导出失败";h.className="save-hint error";setStatus(false,"导出失败");log("读取导出结果失败: "+pollErr.message,"error")
+            clearInterval(timer);h.textContent="导出失败";h.className="save-hint error";setStatus(false,"导出失败");log("读取导出结果失败: "+pollErr.message,"error");exportBtn.disabled=false
           }
         }
       },800);
-    }catch(e){h.textContent="导出失败";h.className="save-hint error";setStatus(false,"导出失败");log("导出失败: "+e.message,"error")}
+    }catch(e){exportBtn.disabled=false;h.textContent="导出失败";h.className="save-hint error";setStatus(false,"导出失败");log("导出失败: "+e.message,"error")}
   });
 
   btnCopy.addEventListener("click",function(){if(lastFonts.length===0)return;copyText(lastFonts.join("\n"));setStatus(true,"已复制 "+lastFonts.length+" 种字体到剪贴板");setTimeout(function(){setStatus(true,"完成 — "+lastFonts.length+" 种字体")},2000)});
@@ -270,5 +273,6 @@
   document.getElementById("linkXhs").addEventListener("click",function(){openLink("https://xhslink.com/m/3GMhPfTwF1o")});
   document.getElementById("linkZcool").addEventListener("click",function(){openLink("https://www.zcool.com.cn/u/19689455")});
 })();
+
 
 

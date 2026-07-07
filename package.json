@@ -1,13 +1,12 @@
 {
-  "name": "uxp-blank-plugin",
+  "name": "fontscan-cep-panel",
   "version": "1.0.0",
-  "description": "Photoshop UXP 空白面板框架",
+  "description": "Photoshop CEP 字体扫描与导出面板",
   "private": true,
   "scripts": {
-    "dev": "echo 使用 UXP Developer Tools → '添加插件' → 选择本文件夹，或命令行: uxp plugin load .",
-    "reload": "uxp plugin reload",
-    "debug": "uxp plugin debug"
+    "check": "node --check main.js",
+    "note": "echo 这是 Photoshop CEP/CSXS 面板，请通过 Photoshop 扩展面板加载，不是 UXP 插件。"
   },
-  "keywords": ["uxp", "photoshop", "plugin"],
+  "keywords": ["cep", "csxs", "photoshop", "font", "scanner"],
   "license": "MIT"
 }
