@@ -1,4 +1,4 @@
-/**
+﻿/**
  * main.js — CEP 字体扫描器 v1.0.0
  */
 (function () {
@@ -126,6 +126,7 @@
       "function U32($b,$i){([int]$b[$i] -shl 24) -bor ([int]$b[$i+1] -shl 16) -bor ([int]$b[$i+2] -shl 8) -bor [int]$b[$i+3]}",
       "function Tag($b,$i){[Text.Encoding]::ASCII.GetString($b,$i,4)}",
       "function Norm($s){if($null -eq $s){return ''};[regex]::Replace($s.ToLowerInvariant(),'[^a-z0-9\\u4e00-\\u9fff]+','')}",
+"function IsWeakKey($k){if([string]::IsNullOrWhiteSpace($k)){return $true};$weak=@('regular','bold','italic','light','medium','thin','heavy','black','book','roman','oblique','semibold','demibold','condensed','normal');return ($k.Length -lt 6 -or $weak -contains $k)}",
       "function DecodeName($bytes,$platform){if($platform -eq 0 -or $platform -eq 3){[Text.Encoding]::BigEndianUnicode.GetString($bytes).Trim([char]0)}else{[Text.Encoding]::Default.GetString($bytes).Trim([char]0)}}",
       "function ReadFontNames($path){",
       "  $b=[IO.File]::ReadAllBytes($path);$offsets=@(0)",
@@ -148,7 +149,7 @@
       "$wantedInfo=@();foreach($font in $wanted){$wantedInfo+=[pscustomobject]@{Name=$font;K=(Norm $font)}}",
       "$matches=@{};foreach($w in $wantedInfo){$mk=[string]$w.K;$matches[$mk]=New-Object System.Collections.Generic.List[string]}",
       "$cache=@{}",
-      "if(Test-Path -LiteralPath $CacheFile){try{$raw=Get-Content -LiteralPath $CacheFile -Raw -Encoding UTF8;if($raw.Trim()){$obj=$raw|ConvertFrom-Json;foreach($p in $obj.PSObject.Properties){$vals=@($p.Value);$valid=@();foreach($v in $vals){$s=[string]$v;if($s -and (Test-Path -LiteralPath $s)){$valid+=$s}};if($valid.Count -gt 0){$cache[$p.Name]=$valid}}}}catch{}}",
+      "if(Test-Path -LiteralPath $CacheFile){try{$raw=Get-Content -LiteralPath $CacheFile -Raw -Encoding UTF8;if($raw.Trim()){$obj=$raw|ConvertFrom-Json;foreach($p in $obj.PSObject.Properties){$vals=@($p.Value);$valid=@();foreach($v in $vals){$s=[string]$v;if($s -and (Test-Path -LiteralPath $s)){$valid+=$s}};if($valid.Count -gt 0 -and $valid.Count -le 20){$cache[$p.Name]=$valid}}}}catch{}}",
       "foreach($w in $wantedInfo){$mk=[string]$w.K;if($cache.ContainsKey($mk)){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};foreach($path in @($cache[$mk])){[void]$matches[$mk].Add($path)}}};Progress 12 'cache_hit'",
       "$needBeforeScan=@($wantedInfo|Where-Object{$matches[[string]$_.K].Count -eq 0})",
       "$files=@();$records=@()",
@@ -165,12 +166,12 @@
       "  }",
       "  $need=@($wantedInfo|Where-Object{$matches[[string]$_.K].Count -eq 0})",
       "  Progress 78 'fallback'",
-      "  foreach($w in $need){$mk=[string]$w.K;if($mk.Length -ge 5){$fallback=@($records|Where-Object{$hit=$false;foreach($k in $_.Keys){if($k.Length -ge 5 -and ($k.Contains($mk) -or $mk.Contains($k))){$hit=$true;break}};$hit});foreach($m in $fallback){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};[void]$matches[$mk].Add($m.Path)}}}",
+      "  foreach($w in $need){$mk=[string]$w.K;if(!(IsWeakKey $mk)){$fallback=@($records|Where-Object{$hit=$false;foreach($k in $_.Keys){if(!(IsWeakKey $k) -and $k.Contains($mk)){$hit=$true;break}};$hit}|Select-Object -First 20);foreach($m in $fallback){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};[void]$matches[$mk].Add($m.Path)}}}",
       "}else{Progress 80 'cache_hit'}",
       "$copied=New-Object System.Collections.Generic.List[string];$missing=New-Object System.Collections.Generic.List[string];$seen=New-Object System.Collections.Generic.HashSet[string]",
       "$copyTotal=[Math]::Max(1,$wantedInfo.Count);$copyIdx=0;foreach($w in $wantedInfo){",
       "  $copyIdx++;Progress (82+[int](($copyIdx/$copyTotal)*16)) 'copy'",
-      "  $mk=[string]$w.K;$paths=@($matches[$mk]|Select-Object -Unique);if($paths.Count -eq 0){[void]$missing.Add($w.Name);continue}",
+      "  $mk=[string]$w.K;$paths=@($matches[$mk]|Select-Object -Unique);if($paths.Count -eq 0){[void]$missing.Add($w.Name);continue};if($paths.Count -gt 20){[void]$missing.Add($w.Name);continue}",
       "  $cache[$mk]=@($paths)",
       "  foreach($path in $paths){$leaf=[IO.Path]::GetFileName($path);if($seen.Add($leaf.ToLowerInvariant())){Copy-Item -LiteralPath $path -Destination (Join-Path $Dest $leaf) -Force;[void]$copied.Add($path)}}",
       "}",
@@ -268,3 +269,4 @@
   document.getElementById("linkXhs").addEventListener("click",function(){openLink("https://xhslink.com/m/3GMhPfTwF1o")});
   document.getElementById("linkZcool").addEventListener("click",function(){openLink("https://www.zcool.com.cn/u/19689455")});
 })();
+
