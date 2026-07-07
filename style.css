@@ -320,6 +320,32 @@ body {
 }
 .save-hint.success { color: #4caf50; }
 .save-hint.error   { color: #f44336; }
+.export-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 14px;
+}
+.export-progress-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  background: #1e1e1e;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+}
+.export-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: #4caf50;
+  transition: width 0.2s ease;
+}
+.export-progress-text {
+  width: 36px;
+  font-size: 10px;
+  color: #aaa;
+  text-align: right;
+}
 
 /* 底部信息行 */
 .bottom-row {

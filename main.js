@@ -10,7 +10,7 @@
       lastFonts = [], lastDocName = "";
 
   function setStatus(o,t){statusDot.className=o?"status-dot":"status-dot off";statusText.textContent=t}
-  function clearOutput(){output.innerHTML="";timestamp.textContent="";btnClear.style.display="none";btnCopy.style.display="none";document.getElementById("saveArea").style.display="none";document.getElementById("bottomRow").style.display="none";panelTitle.textContent="字体扫描器";lastFonts=[];if(scanHint)scanHint.style.display="block"}
+  function clearOutput(){output.innerHTML="";timestamp.textContent="";btnClear.style.display="none";btnCopy.style.display="none";document.getElementById("saveArea").style.display="none";document.getElementById("bottomRow").style.display="none";hideExportProgress();panelTitle.textContent="字体扫描器";lastFonts=[];if(scanHint)scanHint.style.display="block"}
   function log(m,t){var l=document.createElement("p");l.className="log-line"+(t?" "+t:"");l.textContent=m;output.appendChild(l);output.scrollTop=output.scrollHeight}
   function copyText(t){var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.left="-9999px";document.body.appendChild(a);a.select();document.execCommand("copy");document.body.removeChild(a)}
   function showTimestamp(){var n=new Date,p=function(n){return n<10?"0"+n:n};timestamp.textContent="扫描时间："+n.getFullYear()+"-"+p(n.getMonth()+1)+"-"+p(n.getDate())+" "+p(n.getHours())+":"+p(n.getMinutes())+":"+p(n.getSeconds())}
@@ -56,7 +56,7 @@
 
   btnClear.addEventListener("click",function(){
     output.innerHTML='<p class="hint">扫描结果将显示在这里。</p>';timestamp.textContent="";btnClear.style.display="none";btnCopy.style.display="none";
-    document.getElementById("saveArea").style.display="none";document.getElementById("bottomRow").style.display="none";
+    document.getElementById("saveArea").style.display="none";document.getElementById("bottomRow").style.display="none";hideExportProgress();
     panelTitle.textContent="字体扫描器";lastFonts=[];if(scanHint)scanHint.style.display="block";setStatus(true,"就绪")
   });
 
@@ -75,6 +75,19 @@
     if(window.cep&&cep.fs&&cep.encoding&&cep.encoding.UTF8){return cep.fs.readFile(path,cep.encoding.UTF8)}
     return cep.fs.readFile(path)
   }
+  function setExportProgress(p,msg){
+    var wrap=document.getElementById("exportProgress"),fill=document.getElementById("exportProgressFill"),txt=document.getElementById("exportProgressText");
+    if(!wrap||!fill||!txt)return;
+    var labels={prepare:"准备导出",read_fonts:"读取字体列表",scan_dirs:"扫描系统字体目录",match_name:"按文件名匹配",match_alias:"应用常见字体映射",parse_fonts:"解析字体文件",fallback:"处理近似匹配",copy:"复制字体",done:"导出完成",fail:"导出失败"};
+    p=Math.max(0,Math.min(100,parseInt(p,10)||0));
+    wrap.style.display="flex";fill.style.width=p+"%";txt.textContent=p+"%";
+    if(msg){document.getElementById("saveHint").textContent=labels[msg]||msg}
+  }
+  function hideExportProgress(){
+    var wrap=document.getElementById("exportProgress"),fill=document.getElementById("exportProgressFill"),txt=document.getElementById("exportProgressText");
+    if(!wrap||!fill||!txt)return;
+    wrap.style.display="none";fill.style.width="0%";txt.textContent="0%";
+  }
   function getWorkDir(){
     var base="";
     try{base=new CSInterface().getSystemPath(SystemPath.USER_DATA)}catch(e){}
@@ -85,10 +98,12 @@
   }
   function exportScript(){
     return [
-      "param([string]$FontsFile,[string]$Dest,[string]$ResultFile)",
+      "param([string]$FontsFile,[string]$Dest,[string]$ResultFile,[string]$ProgressFile)",
       "$ErrorActionPreference='Stop'",
       "function Finish($obj){$obj|ConvertTo-Json -Depth 5 -Compress|Set-Content -LiteralPath $ResultFile -Encoding UTF8}",
+      "function Progress($percent,$message){[ordered]@{percent=[int]$percent;message=$message}|ConvertTo-Json -Compress|Set-Content -LiteralPath $ProgressFile -Encoding UTF8}",
       "try{",
+      "Progress 2 'prepare'",
       "function U16($b,$i){([int]$b[$i] -shl 8) -bor [int]$b[$i+1]}",
       "function U32($b,$i){([int]$b[$i] -shl 24) -bor ([int]$b[$i+1] -shl 16) -bor ([int]$b[$i+2] -shl 8) -bor [int]$b[$i+3]}",
       "function Tag($b,$i){[Text.Encoding]::ASCII.GetString($b,$i,4)}",
@@ -110,40 +125,44 @@
       "  }",
       "  $out|Select-Object -Unique",
       "}",
-      "$wanted=@(Get-Content -LiteralPath $FontsFile -Encoding UTF8|ForEach-Object{$_.Trim()}|Where-Object{$_})",
+      "$wanted=@(Get-Content -LiteralPath $FontsFile -Encoding UTF8|ForEach-Object{$_.Trim()}|Where-Object{$_});Progress 8 'read_fonts'",
       "New-Item -ItemType Directory -Path $Dest -Force|Out-Null",
       "$dirs=@((Join-Path $env:WINDIR 'Fonts'),(Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'))|Where-Object{Test-Path -LiteralPath $_}",
-      "$files=@();foreach($d in $dirs){$files+=Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue|Where-Object{$_.Extension -match '^\\.(ttf|otf|ttc)$'}}",
+      "$files=@();foreach($d in $dirs){$files+=Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue|Where-Object{$_.Extension -match '^\\.(ttf|otf|ttc)$'}};Progress 15 'scan_dirs'",
       "$wantedInfo=@();foreach($font in $wanted){$wantedInfo+=[pscustomobject]@{Name=$font;Key=(Norm $font)}}",
       "$matches=@{};foreach($w in $wantedInfo){$matches[$w.Name]=New-Object System.Collections.Generic.List[string]}",
       "function AddMatch($font,$path){if($matches.ContainsKey($font)){[void]$matches[$font].Add($path)}}",
-      "foreach($f in $files){$baseKey=Norm $f.BaseName;foreach($w in $wantedInfo){if($baseKey -eq $w.Key){AddMatch $w.Name $f.FullName}}}",
+      "foreach($f in $files){$baseKey=Norm $f.BaseName;foreach($w in $wantedInfo){if($baseKey -eq $w.Key){AddMatch $w.Name $f.FullName}}};Progress 24 'match_name'",
       "$alias=@{simsun=@('simsun.ttc');nsimsun=@('simsun.ttc');simsunextb=@('simsunb.ttf');simhei=@('simhei.ttf');simkai=@('simkai.ttf');kaiti=@('simkai.ttf');fangsong=@('simfang.ttf');simfang=@('simfang.ttf');microsoftyahei=@('msyh.ttc');microsoftyaheiui=@('msyh.ttc');microsoftyaheibold=@('msyhbd.ttc');microsoftyaheiuibold=@('msyhbd.ttc');microsoftyaheilight=@('msyhl.ttc');microsoftyaheiuilight=@('msyhl.ttc');dengxian=@('deng.ttf');dengxianbold=@('dengb.ttf');dengxianlight=@('dengl.ttf');microsoftjhenghei=@('msjh.ttc');microsoftjhengheiui=@('msjh.ttc');microsoftjhengheibold=@('msjhbd.ttc');microsoftjhengheiuibold=@('msjhbd.ttc');microsoftjhengheilight=@('msjhl.ttc');microsoftjhengheiuilight=@('msjhl.ttc');mingliu=@('mingliu.ttc');pmingliu=@('mingliu.ttc');mingliuextb=@('mingliub.ttc');pmingliuextb=@('mingliub.ttc');kaiu=@('kaiu.ttf')}",
-      "foreach($w in $wantedInfo){if($matches[$w.Name].Count -eq 0 -and $alias.ContainsKey($w.Key)){foreach($fn in $alias[$w.Key]){foreach($f in $files){if($f.Name.ToLowerInvariant() -eq $fn){AddMatch $w.Name $f.FullName}}}}}",
-      "$records=@();foreach($f in $files){",
+      "foreach($w in $wantedInfo){if($matches[$w.Name].Count -eq 0 -and $alias.ContainsKey($w.Key)){foreach($fn in $alias[$w.Key]){foreach($f in $files){if($f.Name.ToLowerInvariant() -eq $fn){AddMatch $w.Name $f.FullName}}}}};Progress 32 'match_alias'",
+      "$records=@();$total=[Math]::Max(1,$files.Count);$idx=0;foreach($f in $files){",
       "  $need=@($wantedInfo|Where-Object{$matches[$_.Name].Count -eq 0});if($need.Count -eq 0){break}",
+      "  $idx++;if($idx -eq 1 -or $idx%20 -eq 0){Progress (32+[int](($idx/$total)*42)) 'parse_fonts'}",
       "  try{$names=@($f.BaseName)+@(ReadFontNames $f.FullName);$keys=@($names|ForEach-Object{Norm $_}|Where-Object{$_});$rec=[pscustomobject]@{Path=$f.FullName;Keys=$keys};$records+=$rec;foreach($w in $need){if($keys -contains $w.Key){AddMatch $w.Name $f.FullName}}}catch{}",
       "}",
       "$need=@($wantedInfo|Where-Object{$matches[$_.Name].Count -eq 0})",
+      "Progress 78 'fallback'",
       "foreach($w in $need){if($w.Key.Length -ge 5){$fallback=@($records|Where-Object{$hit=$false;foreach($k in $_.Keys){if($k.Length -ge 5 -and ($k.Contains($w.Key) -or $w.Key.Contains($k))){$hit=$true;break}};$hit});foreach($m in $fallback){AddMatch $w.Name $m.Path}}}",
       "$copied=New-Object System.Collections.Generic.List[string];$missing=New-Object System.Collections.Generic.List[string];$seen=New-Object System.Collections.Generic.HashSet[string]",
-      "foreach($w in $wantedInfo){",
+      "$copyTotal=[Math]::Max(1,$wantedInfo.Count);$copyIdx=0;foreach($w in $wantedInfo){",
+      "  $copyIdx++;Progress (82+[int](($copyIdx/$copyTotal)*16)) 'copy'",
       "  $paths=@($matches[$w.Name]|Select-Object -Unique);if($paths.Count -eq 0){[void]$missing.Add($w.Name);continue}",
       "  foreach($path in $paths){$leaf=[IO.Path]::GetFileName($path);if($seen.Add($leaf.ToLowerInvariant())){Copy-Item -LiteralPath $path -Destination (Join-Path $Dest $leaf) -Force;[void]$copied.Add($path)}}",
       "}",
+      "Progress 100 'done'",
       "Finish ([ordered]@{ok=$true;copied=$copied.Count;missing=@($missing);files=@($copied);dest=$Dest})",
-      "}catch{Finish ([ordered]@{ok=$false;error=$_.Exception.Message;dest=$Dest})}",
+      "}catch{Progress 100 'fail';Finish ([ordered]@{ok=$false;error=$_.Exception.Message;dest=$Dest})}",
       ""
     ].join("\r\n")
   }
   function quoteCmdPath(p){return '"'+String(p).replace(/"/g,'""')+'"'}
-  function exportCmd(scriptFile,fontsFile,dest,resultFile,logFile,startedFile){
+  function exportCmd(scriptFile,fontsFile,dest,resultFile,progressFile,logFile,startedFile){
     var ps="C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
     return [
       "@echo off",
       "chcp 65001 >nul",
       "echo started > "+quoteCmdPath(startedFile),
-      quoteCmdPath(ps)+" -NoProfile -ExecutionPolicy Bypass -File "+quoteCmdPath(scriptFile)+" -FontsFile "+quoteCmdPath(fontsFile)+" -Dest "+quoteCmdPath(dest)+" -ResultFile "+quoteCmdPath(resultFile)+" > "+quoteCmdPath(logFile)+" 2>&1",
+      quoteCmdPath(ps)+" -NoProfile -ExecutionPolicy Bypass -File "+quoteCmdPath(scriptFile)+" -FontsFile "+quoteCmdPath(fontsFile)+" -Dest "+quoteCmdPath(dest)+" -ResultFile "+quoteCmdPath(resultFile)+" -ProgressFile "+quoteCmdPath(progressFile)+" > "+quoteCmdPath(logFile)+" 2>&1",
       "if errorlevel 1 echo powershell exit %errorlevel% >> "+quoteCmdPath(logFile),
       ""
     ].join("\r\n")
@@ -158,17 +177,18 @@
     savePath=trimText(document.getElementById("savePath").value);
     if(!savePath||savePath.indexOf("（")===0){h.textContent="请先选择导出文件夹";h.className="save-hint error";return}
     if(lastFonts.length===0){h.textContent="没有可导出的字体";h.className="save-hint error";return}
+    hideExportProgress();
     var name=safeFileName(lastDocName),dest=joinPath(savePath,name+"_Fonts");
     try{cep.fs.makedir(dest)}catch(e){}
     try{
-      h.textContent="导出中…";h.className="save-hint";setStatus(true,"导出中…");
+      h.textContent="导出中…";h.className="save-hint";setStatus(true,"导出中…");setExportProgress(0,"准备导出");
       var work=getWorkDir(),stamp=(new Date()).getTime(),fontsFile=joinPath(work,"fonts_"+stamp+".txt"),
           scriptFile=joinPath(work,"export_"+stamp+".ps1"),cmdFile=joinPath(work,"export_"+stamp+".cmd"),
-          resultFile=joinPath(work,"result_"+stamp+".json"),logFile=joinPath(work,"export_"+stamp+".log"),
-          startedFile=joinPath(work,"started_"+stamp+".txt");
+          resultFile=joinPath(work,"result_"+stamp+".json"),progressFile=joinPath(work,"progress_"+stamp+".json"),
+          logFile=joinPath(work,"export_"+stamp+".log"),startedFile=joinPath(work,"started_"+stamp+".txt");
       writeUtf8File(fontsFile,lastFonts.join("\r\n"));
       writeUtf8File(scriptFile,exportScript());
-      writeUtf8File(cmdFile,exportCmd(scriptFile,fontsFile,dest,resultFile,logFile,startedFile));
+      writeUtf8File(cmdFile,exportCmd(scriptFile,fontsFile,dest,resultFile,progressFile,logFile,startedFile));
       var cmdArgs="/d /s /c "+quoteCmdPath(cmdFile);
       var pr=cep.process.createProcess("C:\\Windows\\System32\\cmd.exe",cmdArgs);
       if(pr&&pr.err){throw new Error("启动 PowerShell 失败: "+pr.err)}
@@ -182,12 +202,17 @@
             try{cep.process.createProcess("C:\\Windows\\System32\\cmd.exe","/d","/c",cmdFile)}catch(retryErr){}
             try{cep.process.createProcess("C:\\Windows\\System32\\cmd.exe",["/d","/c",cmdFile])}catch(retryErr2){}
           }
+          var pd=readUtf8File(progressFile);
+          if(pd&&!pd.err&&pd.data){
+            try{var prog=JSON.parse(pd.data.replace(/^\uFEFF/,""));setExportProgress(prog.percent,prog.message)}catch(progressErr){}
+          }
           var rd=readUtf8File(resultFile);
           if(rd&&!rd.err&&rd.data){
             clearInterval(timer);
             var data=JSON.parse(rd.data.replace(/^\uFEFF/,""));
             if(!data.ok){h.textContent="导出失败";h.className="save-hint error";log("导出失败: "+data.error,"error");setStatus(false,"导出失败");return}
             var miss=data.missing||[];
+            setExportProgress(100,"导出完成");
             h.textContent="已导出 "+data.copied+" 个文件";h.className=data.copied>0?"save-hint success":"save-hint error";
             log("字体文件已导出到: "+data.dest,"success");
             if(miss.length){log("未找到字体文件: "+miss.join(", "),"error")}
