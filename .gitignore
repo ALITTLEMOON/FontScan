@@ -1,0 +1,13 @@
+# UXP build artifacts
+.watch/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Node
+node_modules/

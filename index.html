@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>字体扫描器</title>
+  <link rel="stylesheet" id="hostStyle" href="style.css">
+</head>
+<body>
+  <header class="panel-header">
+    <h1>🔤 字体扫描器</h1>
+    <p class="subtitle">扫描当前文档中所有文本图层的字体</p>
+  </header>
+
+  <main class="panel-body">
+    <div class="status-card">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">就绪</span>
+    </div>
+
+    <button id="btnScan" class="primary-btn">🔍 扫描字体</button>
+    <p class="scan-hint" id="scanHint">打开一个 PSD 文档，点击按钮即可扫描。</p>
+
+    <div id="output" class="output-area">
+      <p class="hint">扫描结果将显示在这里。</p>
+    </div>
+  </main>
+
+  <footer class="panel-footer">
+    <small>v1.0.0 · CEP Panel</small>
+  </footer>
+
+  <script src="js/libs/CSInterface.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

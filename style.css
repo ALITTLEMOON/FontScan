@@ -1,0 +1,148 @@
+/* ===== 基础重置 ===== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Adobe Clean", sans-serif;
+  font-size: 13px;
+  color: #e0e0e0;
+  background: #2d2d2d;
+  /* 禁止面板内文本选择（UXP 面板习惯） */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ===== 整体布局 ===== */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== 头部 ===== */
+.panel-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #3a3a3a;
+}
+
+.panel-header h1 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.panel-header .subtitle {
+  font-size: 11px;
+  color: #999;
+}
+
+/* ===== 主体 ===== */
+.panel-body {
+  flex: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+/* 状态指示 */
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #353535;
+  border-radius: 6px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4caf50;
+  flex-shrink: 0;
+}
+
+.status-dot.off {
+  background: #666;
+}
+
+.status-text {
+  font-size: 12px;
+  color: #ccc;
+}
+
+/* 按钮 */
+.primary-btn {
+  padding: 8px 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  background: #3784f0;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.primary-btn:hover {
+  background: #2b6ed4;
+}
+
+.primary-btn:active {
+  background: #1e5ab5;
+}
+
+/* 扫描提示 */
+.scan-hint {
+  font-size: 11px;
+  color: #777;
+  margin: 0;
+}
+
+/* 输出区 */
+.output-area {
+  flex: 1;
+  padding: 12px;
+  background: #222;
+  border-radius: 6px;
+  border: 1px solid #3a3a3a;
+  min-height: 80px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #aaa;
+}
+
+.output-area .hint {
+  color: #666;
+}
+
+.output-area .log-line {
+  color: #bbb;
+  padding: 2px 0;
+}
+
+.output-area .log-line.success {
+  color: #4caf50;
+}
+
+.output-area .log-line.error {
+  color: #f44336;
+}
+
+/* ===== 底部 ===== */
+.panel-footer {
+  padding: 8px 20px;
+  border-top: 1px solid #3a3a3a;
+  text-align: right;
+}
+
+.panel-footer small {
+  font-size: 10px;
+  color: #555;
+}

@@ -1,0 +1,23 @@
+{
+  "id": "com.example.blank-panel",
+  "name": "空白面板",
+  "version": "1.0.0",
+  "manifestVersion": 5,
+  "host": {
+    "app": "PS",
+    "minVersion": "22.0.0"
+  },
+  "main": "index.html",
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "main",
+      "label": {
+        "default": "空白面板"
+      },
+      "minimumSize": { "width": 260, "height": 160 },
+      "preferredDockedSize": { "width": 320, "height": 480 },
+      "preferredFloatingSize": { "width": 360, "height": 500 }
+    }
+  ]
+}

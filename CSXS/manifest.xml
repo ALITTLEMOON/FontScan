@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExtensionManifest 
+    Version="7.0" 
+    ExtensionBundleId="com.example.scanner" 
+    ExtensionBundleVersion="1.0.0"
+    ExtensionBundleName="字体扫描器" 
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+  <ExtensionList>
+    <Extension Id="com.example.scanner.panel" Version="1.0" />
+  </ExtensionList>
+
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="PHXS" Version="18.0" />
+      <Host Name="PHSP" Version="18.0" />
+    </HostList>
+
+    <LocaleList>
+      <Locale Code="All" />
+    </LocaleList>
+
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="7.0" />
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+
+  <DispatchInfoList>
+    <Extension Id="com.example.scanner.panel">
+      <DispatchInfo>
+    
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <ScriptPath>./jsx/scanner.jsx</ScriptPath>
+        </Resources>
+      
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+      
+        <UI>
+          <Type>Panel</Type>
+          <Menu>字体扫描器</Menu>
+
+          <Geometry>
+            <Size>
+              <Width>320</Width>
+              <Height>480</Height>
+            </Size>
+            <MinSize>
+              <Width>260</Width>
+              <Height>160</Height>
+            </MinSize>
+            <MaxSize>
+              <Width>800</Width>
+              <Height>600</Height>
+            </MaxSize>
+          </Geometry>
+
+          <Icons>
+            <Icon Type="Normal">./icons/icon.png</Icon>
+            <Icon Type="DarkNormal">./icons/icon.png</Icon>
+          </Icons>
+
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>
