@@ -1,5 +1,13 @@
-# UXP build artifacts
+# Runtime/cache artifacts
 .watch/
+FontScanExport/
+font-index.json
+export_*.log
+result_*.json
+progress_*.json
+fonts_*.txt
+started_*.txt
+*_Fonts/
 
 # OS
 .DS_Store
