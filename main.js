@@ -244,4 +244,15 @@
   });
 
   setStatus(true, "就绪");
+
+  // ---- 底部社交链接 ----
+  function openLink(url) {
+    try { new CSInterface().openURLInDefaultBrowser(url); } catch (e) { window.open(url, "_blank"); }
+  }
+  document.getElementById("linkXhs").addEventListener("click", function () {
+    openLink("https://xhslink.com/m/3GMhPfTwF1o");
+  });
+  document.getElementById("linkZcool").addEventListener("click", function () {
+    openLink("https://www.zcool.com.cn/u/19689455");
+  });
 })();
