@@ -178,6 +178,7 @@ body {
   padding: 3px 6px;
   margin: 1px 0;
   transition: background 0.15s;
+  overflow: hidden;
 }
 
 .output-area .log-line.clickable:hover {
@@ -263,6 +264,23 @@ body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+}
+
+/* 内联搜索按钮（缺失字体后面，右对齐） */
+.inline-search-btn {
+  float: right;
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 11px;
+  color: #fdd835;
+  background: rgba(253, 216, 53, 0.12);
+  border: 1px solid rgba(253, 216, 53, 0.3);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.inline-search-btn:hover {
+  background: rgba(253, 216, 53, 0.25);
+  color: #fff;
 }
 
 /* ===== 底部 ===== */

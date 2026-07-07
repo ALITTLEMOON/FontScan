@@ -47,6 +47,26 @@
 
     line.appendChild(eye);
     line.appendChild(document.createTextNode((index + 1) + ". " + fontName));
+
+    // 缺失字体：后面加百度搜索按钮
+    if (status === "missing") {
+      var searchBtn = document.createElement("span");
+      searchBtn.className = "inline-search-btn";
+      searchBtn.textContent = "搜索";
+      searchBtn.title = "百度搜索: " + fontName;
+      searchBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var url = "https://www.baidu.com/s?wd=" + encodeURIComponent(fontName);
+        try {
+          var cs = new CSInterface();
+          cs.openURLInDefaultBrowser(url);
+        } catch (ex) {
+          window.open(url, "_blank");
+        }
+      });
+      line.appendChild(searchBtn);
+    }
+
     line.title = "点击复制";
     line.addEventListener("click", function () {
       copyText(fontName);
