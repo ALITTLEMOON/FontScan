@@ -7,7 +7,7 @@
 </head>
 <body>
   <header class="panel-header">
-    <h1>🔤 字体扫描器</h1>
+    <h1 id="panelTitle">字体扫描器</h1>
     <p class="subtitle">扫描当前文档中所有文本图层的字体</p>
   </header>
 
@@ -17,12 +17,16 @@
       <span class="status-text" id="statusText">就绪</span>
     </div>
 
-    <button id="btnScan" class="primary-btn">🔍 扫描字体</button>
+    <div class="btn-row">
+      <button id="btnScan" class="primary-btn">🔍 扫描字体</button>
+      <button id="btnClear" class="secondary-btn" style="display:none">✕ 清除结果</button>
+    </div>
     <p class="scan-hint" id="scanHint">打开一个 PSD 文档，点击按钮即可扫描。</p>
 
     <div id="output" class="output-area">
       <p class="hint">扫描结果将显示在这里。</p>
     </div>
+    <p class="timestamp" id="timestamp"></p>
   </main>
 
   <footer class="panel-footer">
