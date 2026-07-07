@@ -27,6 +27,31 @@ FontScan 是一个 Photoshop CEP/CSXS 面板，用来扫描当前 PSD 文档中�
 
 Photoshop 能使用的 Adobe Fonts、云字体或应用内部字体，不一定能在这些目录中找到可复制的字体文件。
 
+## 测试环境
+
+本插件已在以下环境测试：
+
+- Windows 10 专业版 22H2（Build 19045.6216）
+- Adobe Photoshop 26.0.0
+- CEP/CSXS 7.0+
+- Windows PowerShell 5.1
+
+测试内容：
+
+- 扫描 PSD 文档中的文本图层字体
+- 识别可见、隐藏、混合、缺失状态
+- 复制字体列表和扫描日志
+- 导出本机可匹配到的字体文件
+
+其他 Photoshop/Windows 版本未完整测试，欢迎提交 issue 反馈。
+
+## 已知限制
+
+- 导出功能目前主要支持 Windows。
+- Adobe Fonts、云字体或 Photoshop 内部字体可能无法导出真实字体文件。
+- 导出过程中请保持面板展开，收起选项卡可能导致进度暂停。
+- 字体文件导出前请确认字体授权。
+
 ## 安装
 
 1. 下载或克隆本仓库。
@@ -115,3 +140,4 @@ npm run check
 ## 许可证
 
 本项目使用 MIT License。详见 [LICENSE](LICENSE)。
+
