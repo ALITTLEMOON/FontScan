@@ -96,6 +96,7 @@
     if(msg){
       var elapsed=exportTimerStart?(new Date()).getTime()-exportTimerStart:0,slow=getSlowTip(msg,elapsed),hint=labels[msg]||msg;
       if(elapsed>0&&msg!=="done"&&msg!=="fail")hint+=" · 用时 "+formatDuration(elapsed);
+      if(msg!=="done"&&msg!=="fail")hint+=" · 请勿收起选项卡";
       if(slow)hint+=" · "+slow;
       wrap.className=slow?"export-progress slow":"export-progress";
       document.getElementById("saveHint").textContent=hint
@@ -209,7 +210,7 @@
     try{cep.fs.makedir(dest)}catch(e){}
     try{
       exportTimerStart=(new Date()).getTime();
-      h.textContent="导出中…";h.className="save-hint";setStatus(true,"导出中…");setExportProgress(0,"prepare");
+      h.textContent="导出中… 请勿收起选项卡";h.className="save-hint";setStatus(true,"导出中…");setExportProgress(0,"prepare");
       var work=getWorkDir(),stamp=(new Date()).getTime(),fontsFile=joinPath(work,"fonts_"+stamp+".txt"),
           scriptFile=joinPath(work,"export_"+stamp+".ps1"),cmdFile=joinPath(work,"export_"+stamp+".cmd"),
           resultFile=joinPath(work,"result_"+stamp+".json"),progressFile=joinPath(work,"progress_"+stamp+".json"),
@@ -269,4 +270,5 @@
   document.getElementById("linkXhs").addEventListener("click",function(){openLink("https://xhslink.com/m/3GMhPfTwF1o")});
   document.getElementById("linkZcool").addEventListener("click",function(){openLink("https://www.zcool.com.cn/u/19689455")});
 })();
+
 
