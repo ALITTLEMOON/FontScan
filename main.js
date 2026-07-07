@@ -90,7 +90,7 @@
   function setExportProgress(p,msg){
     var wrap=document.getElementById("exportProgress"),fill=document.getElementById("exportProgressFill"),txt=document.getElementById("exportProgressText");
     if(!wrap||!fill||!txt)return;
-    var labels={prepare:"准备导出",read_fonts:"读取字体列表",scan_dirs:"扫描系统字体目录",match_name:"按文件名匹配",match_alias:"应用常见字体映射",parse_fonts:"解析字体文件",fallback:"处理近似匹配",copy:"复制字体",done:"导出完成",fail:"导出失败"};
+    var labels={prepare:"准备导出",read_fonts:"读取字体列表",cache_hit:"读取字体缓存",scan_dirs:"扫描系统字体目录",match_name:"按文件名匹配",match_alias:"应用常见字体映射",parse_fonts:"解析字体文件",fallback:"处理近似匹配",copy:"复制字体",done:"导出完成",fail:"导出失败"};
     p=Math.max(0,Math.min(100,parseInt(p,10)||0));
     wrap.style.display="flex";fill.style.width=p+"%";txt.textContent=p+"%";
     if(msg){
@@ -116,7 +116,7 @@
   }
   function exportScript(){
     return [
-      "param([string]$FontsFile,[string]$Dest,[string]$ResultFile,[string]$ProgressFile)",
+      "param([string]$FontsFile,[string]$Dest,[string]$ResultFile,[string]$ProgressFile,[string]$CacheFile)",
       "$ErrorActionPreference='Stop'",
       "function Finish($obj){$obj|ConvertTo-Json -Depth 5 -Compress|Set-Content -LiteralPath $ResultFile -Encoding UTF8}",
       "function Progress($percent,$message){[ordered]@{percent=[int]$percent;message=$message}|ConvertTo-Json -Compress|Set-Content -LiteralPath $ProgressFile -Encoding UTF8}",
@@ -145,42 +145,50 @@
       "}",
       "$wanted=@(Get-Content -LiteralPath $FontsFile -Encoding UTF8|ForEach-Object{$_.Trim()}|Where-Object{$_});Progress 8 'read_fonts'",
       "New-Item -ItemType Directory -Path $Dest -Force|Out-Null",
-      "$dirs=@((Join-Path $env:WINDIR 'Fonts'),(Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'))|Where-Object{Test-Path -LiteralPath $_}",
-      "$files=@();foreach($d in $dirs){$files+=Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue|Where-Object{$_.Extension -match '^\\.(ttf|otf|ttc)$'}};Progress 15 'scan_dirs'",
-      "$wantedInfo=@();foreach($font in $wanted){$wantedInfo+=[pscustomobject]@{Name=$font;Key=(Norm $font)}}",
-      "$matches=@{};foreach($w in $wantedInfo){$matches[$w.Name]=New-Object System.Collections.Generic.List[string]}",
-      "function AddMatch($font,$path){if($matches.ContainsKey($font)){[void]$matches[$font].Add($path)}}",
-      "foreach($f in $files){$baseKey=Norm $f.BaseName;foreach($w in $wantedInfo){if($baseKey -eq $w.Key){AddMatch $w.Name $f.FullName}}};Progress 24 'match_name'",
-      "$alias=@{simsun=@('simsun.ttc');nsimsun=@('simsun.ttc');simsunextb=@('simsunb.ttf');simhei=@('simhei.ttf');simkai=@('simkai.ttf');kaiti=@('simkai.ttf');fangsong=@('simfang.ttf');simfang=@('simfang.ttf');microsoftyahei=@('msyh.ttc');microsoftyaheiui=@('msyh.ttc');microsoftyaheibold=@('msyhbd.ttc');microsoftyaheiuibold=@('msyhbd.ttc');microsoftyaheilight=@('msyhl.ttc');microsoftyaheiuilight=@('msyhl.ttc');dengxian=@('deng.ttf');dengxianbold=@('dengb.ttf');dengxianlight=@('dengl.ttf');microsoftjhenghei=@('msjh.ttc');microsoftjhengheiui=@('msjh.ttc');microsoftjhengheibold=@('msjhbd.ttc');microsoftjhengheiuibold=@('msjhbd.ttc');microsoftjhengheilight=@('msjhl.ttc');microsoftjhengheiuilight=@('msjhl.ttc');mingliu=@('mingliu.ttc');pmingliu=@('mingliu.ttc');mingliuextb=@('mingliub.ttc');pmingliuextb=@('mingliub.ttc');kaiu=@('kaiu.ttf')}",
-      "foreach($w in $wantedInfo){if($matches[$w.Name].Count -eq 0 -and $alias.ContainsKey($w.Key)){foreach($fn in $alias[$w.Key]){foreach($f in $files){if($f.Name.ToLowerInvariant() -eq $fn){AddMatch $w.Name $f.FullName}}}}};Progress 32 'match_alias'",
-      "$records=@();$total=[Math]::Max(1,$files.Count);$idx=0;foreach($f in $files){",
-      "  $need=@($wantedInfo|Where-Object{$matches[$_.Name].Count -eq 0});if($need.Count -eq 0){break}",
-      "  $idx++;if($idx -eq 1 -or $idx%20 -eq 0){Progress (32+[int](($idx/$total)*42)) 'parse_fonts'}",
-      "  try{$names=@($f.BaseName)+@(ReadFontNames $f.FullName);$keys=@($names|ForEach-Object{Norm $_}|Where-Object{$_});$rec=[pscustomobject]@{Path=$f.FullName;Keys=$keys};$records+=$rec;foreach($w in $need){if($keys -contains $w.Key){AddMatch $w.Name $f.FullName}}}catch{}",
-      "}",
-      "$need=@($wantedInfo|Where-Object{$matches[$_.Name].Count -eq 0})",
-      "Progress 78 'fallback'",
-      "foreach($w in $need){if($w.Key.Length -ge 5){$fallback=@($records|Where-Object{$hit=$false;foreach($k in $_.Keys){if($k.Length -ge 5 -and ($k.Contains($w.Key) -or $w.Key.Contains($k))){$hit=$true;break}};$hit});foreach($m in $fallback){AddMatch $w.Name $m.Path}}}",
+      "$wantedInfo=@();foreach($font in $wanted){$wantedInfo+=[pscustomobject]@{Name=$font;K=(Norm $font)}}",
+      "$matches=@{};foreach($w in $wantedInfo){$mk=[string]$w.K;$matches[$mk]=New-Object System.Collections.Generic.List[string]}",
+      "$cache=@{}",
+      "if(Test-Path -LiteralPath $CacheFile){try{$raw=Get-Content -LiteralPath $CacheFile -Raw -Encoding UTF8;if($raw.Trim()){$obj=$raw|ConvertFrom-Json;foreach($p in $obj.PSObject.Properties){$vals=@($p.Value);$valid=@();foreach($v in $vals){$s=[string]$v;if($s -and (Test-Path -LiteralPath $s)){$valid+=$s}};if($valid.Count -gt 0){$cache[$p.Name]=$valid}}}}catch{}}",
+      "foreach($w in $wantedInfo){$mk=[string]$w.K;if($cache.ContainsKey($mk)){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};foreach($path in @($cache[$mk])){[void]$matches[$mk].Add($path)}}};Progress 12 'cache_hit'",
+      "$needBeforeScan=@($wantedInfo|Where-Object{$matches[[string]$_.K].Count -eq 0})",
+      "$files=@();$records=@()",
+      "if($needBeforeScan.Count -gt 0){",
+      "  $dirs=@((Join-Path $env:WINDIR 'Fonts'),(Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'))|Where-Object{Test-Path -LiteralPath $_}",
+      "  foreach($d in $dirs){$files+=Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue|Where-Object{$_.Extension -match '^\\.(ttf|otf|ttc)$'}};Progress 18 'scan_dirs'",
+      "  foreach($f in $files){$baseKey=Norm $f.BaseName;foreach($w in $needBeforeScan){$mk=[string]$w.K;if($baseKey -eq $mk){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};[void]$matches[$mk].Add($f.FullName)}}};Progress 28 'match_name'",
+      "  $alias=@{simsun=@('simsun.ttc');nsimsun=@('simsun.ttc');simsunextb=@('simsunb.ttf');simhei=@('simhei.ttf');simkai=@('simkai.ttf');kaiti=@('simkai.ttf');fangsong=@('simfang.ttf');simfang=@('simfang.ttf');microsoftyahei=@('msyh.ttc');microsoftyaheiui=@('msyh.ttc');microsoftyaheibold=@('msyhbd.ttc');microsoftyaheiuibold=@('msyhbd.ttc');microsoftyaheilight=@('msyhl.ttc');microsoftyaheiuilight=@('msyhl.ttc');dengxian=@('deng.ttf');dengxianbold=@('dengb.ttf');dengxianlight=@('dengl.ttf');microsoftjhenghei=@('msjh.ttc');microsoftjhengheiui=@('msjh.ttc');microsoftjhengheibold=@('msjhbd.ttc');microsoftjhengheiuibold=@('msjhbd.ttc');microsoftjhengheilight=@('msjhl.ttc');microsoftjhengheiuilight=@('msjhl.ttc');mingliu=@('mingliu.ttc');pmingliu=@('mingliu.ttc');mingliuextb=@('mingliub.ttc');pmingliuextb=@('mingliub.ttc');kaiu=@('kaiu.ttf')}",
+      "  foreach($w in $needBeforeScan){$mk=[string]$w.K;if($matches[$mk].Count -eq 0 -and $alias.ContainsKey($mk)){foreach($fn in $alias[$mk]){foreach($f in $files){if($f.Name.ToLowerInvariant() -eq $fn){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};[void]$matches[$mk].Add($f.FullName)}}}}};Progress 36 'match_alias'",
+      "  $total=[Math]::Max(1,$files.Count);$idx=0;foreach($f in $files){",
+      "    $need=@($wantedInfo|Where-Object{$matches[[string]$_.K].Count -eq 0});if($need.Count -eq 0){break}",
+      "    $idx++;if($idx -eq 1 -or $idx%20 -eq 0){Progress (36+[int](($idx/$total)*36)) 'parse_fonts'}",
+      "    try{$names=@($f.BaseName)+@(ReadFontNames $f.FullName);$keys=@($names|ForEach-Object{Norm $_}|Where-Object{$_});$rec=[pscustomobject]@{Path=$f.FullName;Keys=$keys};$records+=$rec;foreach($w in $need){$mk=[string]$w.K;if($keys -contains $mk){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};[void]$matches[$mk].Add($f.FullName)}}}catch{}",
+      "  }",
+      "  $need=@($wantedInfo|Where-Object{$matches[[string]$_.K].Count -eq 0})",
+      "  Progress 78 'fallback'",
+      "  foreach($w in $need){$mk=[string]$w.K;if($mk.Length -ge 5){$fallback=@($records|Where-Object{$hit=$false;foreach($k in $_.Keys){if($k.Length -ge 5 -and ($k.Contains($mk) -or $mk.Contains($k))){$hit=$true;break}};$hit});foreach($m in $fallback){if($null -eq $matches[$mk]){$matches[$mk]=New-Object System.Collections.Generic.List[string]};[void]$matches[$mk].Add($m.Path)}}}",
+      "}else{Progress 80 'cache_hit'}",
       "$copied=New-Object System.Collections.Generic.List[string];$missing=New-Object System.Collections.Generic.List[string];$seen=New-Object System.Collections.Generic.HashSet[string]",
       "$copyTotal=[Math]::Max(1,$wantedInfo.Count);$copyIdx=0;foreach($w in $wantedInfo){",
       "  $copyIdx++;Progress (82+[int](($copyIdx/$copyTotal)*16)) 'copy'",
-      "  $paths=@($matches[$w.Name]|Select-Object -Unique);if($paths.Count -eq 0){[void]$missing.Add($w.Name);continue}",
+      "  $mk=[string]$w.K;$paths=@($matches[$mk]|Select-Object -Unique);if($paths.Count -eq 0){[void]$missing.Add($w.Name);continue}",
+      "  $cache[$mk]=@($paths)",
       "  foreach($path in $paths){$leaf=[IO.Path]::GetFileName($path);if($seen.Add($leaf.ToLowerInvariant())){Copy-Item -LiteralPath $path -Destination (Join-Path $Dest $leaf) -Force;[void]$copied.Add($path)}}",
       "}",
+      "try{$cacheDir=[IO.Path]::GetDirectoryName($CacheFile);if($cacheDir){New-Item -ItemType Directory -Path $cacheDir -Force|Out-Null};$cache|ConvertTo-Json -Depth 4 -Compress|Set-Content -LiteralPath $CacheFile -Encoding UTF8}catch{}",
       "Progress 100 'done'",
       "Finish ([ordered]@{ok=$true;copied=$copied.Count;missing=@($missing);files=@($copied);dest=$Dest})",
-      "}catch{Progress 100 'fail';Finish ([ordered]@{ok=$false;error=$_.Exception.Message;dest=$Dest})}",
+      "}catch{Progress 100 'fail';Finish ([ordered]@{ok=$false;error=$_.Exception.Message;line=$_.InvocationInfo.ScriptLineNumber;dest=$Dest})}",
       ""
     ].join("\r\n")
   }
   function quoteCmdPath(p){return '"'+String(p).replace(/"/g,'""')+'"'}
-  function exportCmd(scriptFile,fontsFile,dest,resultFile,progressFile,logFile,startedFile){
+  function exportCmd(scriptFile,fontsFile,dest,resultFile,progressFile,cacheFile,logFile,startedFile){
     var ps="C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
     return [
       "@echo off",
       "chcp 65001 >nul",
       "echo started > "+quoteCmdPath(startedFile),
-      quoteCmdPath(ps)+" -NoProfile -ExecutionPolicy Bypass -File "+quoteCmdPath(scriptFile)+" -FontsFile "+quoteCmdPath(fontsFile)+" -Dest "+quoteCmdPath(dest)+" -ResultFile "+quoteCmdPath(resultFile)+" -ProgressFile "+quoteCmdPath(progressFile)+" > "+quoteCmdPath(logFile)+" 2>&1",
+      quoteCmdPath(ps)+" -NoProfile -ExecutionPolicy Bypass -File "+quoteCmdPath(scriptFile)+" -FontsFile "+quoteCmdPath(fontsFile)+" -Dest "+quoteCmdPath(dest)+" -ResultFile "+quoteCmdPath(resultFile)+" -ProgressFile "+quoteCmdPath(progressFile)+" -CacheFile "+quoteCmdPath(cacheFile)+" > "+quoteCmdPath(logFile)+" 2>&1",
       "if errorlevel 1 echo powershell exit %errorlevel% >> "+quoteCmdPath(logFile),
       ""
     ].join("\r\n")
@@ -204,10 +212,10 @@
       var work=getWorkDir(),stamp=(new Date()).getTime(),fontsFile=joinPath(work,"fonts_"+stamp+".txt"),
           scriptFile=joinPath(work,"export_"+stamp+".ps1"),cmdFile=joinPath(work,"export_"+stamp+".cmd"),
           resultFile=joinPath(work,"result_"+stamp+".json"),progressFile=joinPath(work,"progress_"+stamp+".json"),
-          logFile=joinPath(work,"export_"+stamp+".log"),startedFile=joinPath(work,"started_"+stamp+".txt");
+          cacheFile=joinPath(work,"font-index.json"),logFile=joinPath(work,"export_"+stamp+".log"),startedFile=joinPath(work,"started_"+stamp+".txt");
       writeUtf8File(fontsFile,lastFonts.join("\r\n"));
       writeUtf8File(scriptFile,exportScript());
-      writeUtf8File(cmdFile,exportCmd(scriptFile,fontsFile,dest,resultFile,progressFile,logFile,startedFile));
+      writeUtf8File(cmdFile,exportCmd(scriptFile,fontsFile,dest,resultFile,progressFile,cacheFile,logFile,startedFile));
       var cmdArgs="/d /s /c "+quoteCmdPath(cmdFile);
       var pr=cep.process.createProcess("C:\\Windows\\System32\\cmd.exe",cmdArgs);
       if(pr&&pr.err){throw new Error("启动 PowerShell 失败: "+pr.err)}
