@@ -340,6 +340,9 @@ body {
   background: #4caf50;
   transition: width 0.2s ease;
 }
+.export-progress.slow .export-progress-fill {
+  background: #ff9800;
+}
 .export-progress-text {
   width: 36px;
   font-size: 10px;

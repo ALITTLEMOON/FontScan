@@ -75,18 +75,36 @@
     if(window.cep&&cep.fs&&cep.encoding&&cep.encoding.UTF8){return cep.fs.readFile(path,cep.encoding.UTF8)}
     return cep.fs.readFile(path)
   }
+  var exportTimerStart=0;
+  function formatDuration(ms){
+    var s=Math.max(0,ms/1000);
+    return s<60?s.toFixed(1)+" 秒":Math.floor(s/60)+" 分 "+Math.floor(s%60)+" 秒"
+  }
+  function getSlowTip(msg,elapsed){
+    if(msg==="parse_fonts"&&elapsed>8000)return"较慢：正在读取字体内部名称";
+    if(msg==="fallback"&&elapsed>6000)return"较慢：正在做近似匹配";
+    if(msg==="copy"&&elapsed>5000)return"较慢：正在复制字体文件";
+    if(msg==="scan_dirs"&&elapsed>5000)return"较慢：正在扫描字体目录";
+    return""
+  }
   function setExportProgress(p,msg){
     var wrap=document.getElementById("exportProgress"),fill=document.getElementById("exportProgressFill"),txt=document.getElementById("exportProgressText");
     if(!wrap||!fill||!txt)return;
     var labels={prepare:"准备导出",read_fonts:"读取字体列表",scan_dirs:"扫描系统字体目录",match_name:"按文件名匹配",match_alias:"应用常见字体映射",parse_fonts:"解析字体文件",fallback:"处理近似匹配",copy:"复制字体",done:"导出完成",fail:"导出失败"};
     p=Math.max(0,Math.min(100,parseInt(p,10)||0));
     wrap.style.display="flex";fill.style.width=p+"%";txt.textContent=p+"%";
-    if(msg){document.getElementById("saveHint").textContent=labels[msg]||msg}
+    if(msg){
+      var elapsed=exportTimerStart?(new Date()).getTime()-exportTimerStart:0,slow=getSlowTip(msg,elapsed),hint=labels[msg]||msg;
+      if(elapsed>0&&msg!=="done"&&msg!=="fail")hint+=" · 用时 "+formatDuration(elapsed);
+      if(slow)hint+=" · "+slow;
+      wrap.className=slow?"export-progress slow":"export-progress";
+      document.getElementById("saveHint").textContent=hint
+    }
   }
   function hideExportProgress(){
     var wrap=document.getElementById("exportProgress"),fill=document.getElementById("exportProgressFill"),txt=document.getElementById("exportProgressText");
     if(!wrap||!fill||!txt)return;
-    wrap.style.display="none";fill.style.width="0%";txt.textContent="0%";
+    wrap.style.display="none";wrap.className="export-progress";fill.style.width="0%";txt.textContent="0%";
   }
   function getWorkDir(){
     var base="";
@@ -181,7 +199,8 @@
     var name=safeFileName(lastDocName),dest=joinPath(savePath,name+"_Fonts");
     try{cep.fs.makedir(dest)}catch(e){}
     try{
-      h.textContent="导出中…";h.className="save-hint";setStatus(true,"导出中…");setExportProgress(0,"准备导出");
+      exportTimerStart=(new Date()).getTime();
+      h.textContent="导出中…";h.className="save-hint";setStatus(true,"导出中…");setExportProgress(0,"prepare");
       var work=getWorkDir(),stamp=(new Date()).getTime(),fontsFile=joinPath(work,"fonts_"+stamp+".txt"),
           scriptFile=joinPath(work,"export_"+stamp+".ps1"),cmdFile=joinPath(work,"export_"+stamp+".cmd"),
           resultFile=joinPath(work,"result_"+stamp+".json"),progressFile=joinPath(work,"progress_"+stamp+".json"),
@@ -212,9 +231,11 @@
             var data=JSON.parse(rd.data.replace(/^\uFEFF/,""));
             if(!data.ok){h.textContent="导出失败";h.className="save-hint error";log("导出失败: "+data.error,"error");setStatus(false,"导出失败");return}
             var miss=data.missing||[];
-            setExportProgress(100,"导出完成");
-            h.textContent="已导出 "+data.copied+" 个文件";h.className=data.copied>0?"save-hint success":"save-hint error";
+            var used=formatDuration((new Date()).getTime()-exportTimerStart);
+            setExportProgress(100,"done");
+            h.textContent="已导出 "+data.copied+" 个文件，用时 "+used;h.className=data.copied>0?"save-hint success":"save-hint error";
             log("字体文件已导出到: "+data.dest,"success");
+            log("导出用时: "+used,"success");
             if(miss.length){log("未找到字体文件: "+miss.join(", "),"error")}
             setStatus(true,"导出完成 — "+data.copied+" 个文件");
           }else if((new Date()).getTime()-started>120000){
