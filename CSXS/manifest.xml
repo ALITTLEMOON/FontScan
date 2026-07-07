@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ExtensionManifest 
     Version="7.0" 
-    ExtensionBundleId="com.example.scanner" 
+    ExtensionBundleId="com.adobe.photoshop.crema.fontscan" 
     ExtensionBundleVersion="1.0.0"
     ExtensionBundleName="字体扫描器" 
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 
   <ExtensionList>
-    <Extension Id="com.example.scanner.panel" Version="1.0" />
+    <Extension Id="com.adobe.photoshop.crema.fontscan.panel" Version="1.0" />
   </ExtensionList>
 
   <ExecutionEnvironment>
@@ -26,7 +26,7 @@
   </ExecutionEnvironment>
 
   <DispatchInfoList>
-    <Extension Id="com.example.scanner.panel">
+    <Extension Id="com.adobe.photoshop.crema.fontscan.panel">
       <DispatchInfo>
     
         <Resources>
@@ -58,8 +58,8 @@
           </Geometry>
 
           <Icons>
-            <Icon Type="Normal">./icons/icon.png</Icon>
-            <Icon Type="DarkNormal">./icons/icon.png</Icon>
+            <Icon Type="Normal">./icons/Normal-23px.png</Icon>
+            <Icon Type="DarkNormal">./icons/DarkNormal-23px.png</Icon>
           </Icons>
 
         </UI>

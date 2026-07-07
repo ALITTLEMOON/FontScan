@@ -1,258 +1,216 @@
 /**
- * main.js — CEP 字体扫描器面板
+ * main.js — CEP 字体扫描器 v1.0.0
  */
-
 (function () {
   "use strict";
+  var statusDot = document.getElementById("statusDot"), statusText = document.getElementById("statusText"),
+      scanHint = document.getElementById("scanHint"), output = document.getElementById("output"),
+      timestamp = document.getElementById("timestamp"), btnCopy = document.getElementById("btnCopy"),
+      btnClear = document.getElementById("btnClear"), panelTitle = document.getElementById("panelTitle"),
+      lastFonts = [], lastDocName = "";
 
-  var statusDot = document.getElementById("statusDot");
-  var statusText = document.getElementById("statusText");
-  var scanHint = document.getElementById("scanHint");
-  var output = document.getElementById("output");
-  var timestamp = document.getElementById("timestamp");
-  var btnCopy = document.getElementById("btnCopy");
-  var btnClear = document.getElementById("btnClear");
-  var panelTitle = document.getElementById("panelTitle");
-  var lastFonts = [];
+  function setStatus(o,t){statusDot.className=o?"status-dot":"status-dot off";statusText.textContent=t}
+  function clearOutput(){output.innerHTML="";timestamp.textContent="";btnClear.style.display="none";btnCopy.style.display="none";document.getElementById("saveArea").style.display="none";document.getElementById("bottomRow").style.display="none";panelTitle.textContent="字体扫描器";lastFonts=[];if(scanHint)scanHint.style.display="block"}
+  function log(m,t){var l=document.createElement("p");l.className="log-line"+(t?" "+t:"");l.textContent=m;output.appendChild(l);output.scrollTop=output.scrollHeight}
+  function copyText(t){var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.left="-9999px";document.body.appendChild(a);a.select();document.execCommand("copy");document.body.removeChild(a)}
+  function showTimestamp(){var n=new Date,p=function(n){return n<10?"0"+n:n};timestamp.textContent="扫描时间："+n.getFullYear()+"-"+p(n.getMonth()+1)+"-"+p(n.getDate())+" "+p(n.getHours())+":"+p(n.getMinutes())+":"+p(n.getSeconds())}
+  function onScanDone(h){showTimestamp();btnClear.style.display="inline-block";if(h)btnCopy.style.display="inline-block";document.getElementById("bottomRow").style.display="flex";if(scanHint)scanHint.style.display="none"}
 
-  function setStatus(online, text) {
-    statusDot.className = online ? "status-dot" : "status-dot off";
-    statusText.textContent = text;
+  function logFont(i,fn,st){
+    var l=document.createElement("p");l.className="log-line clickable font-"+(st||"visible");
+    var e=document.createElement("span");e.className="eye-icon "+(st||"visible");l.appendChild(e);
+    l.appendChild(document.createTextNode((i+1)+". "+fn));
+    if(st==="missing"){var s=document.createElement("span");s.className="inline-search-btn";s.textContent="搜索";
+      s.addEventListener("click",function(ev){ev.stopPropagation();var u="https://www.baidu.com/s?wd="+encodeURIComponent(fn);try{new CSInterface().openURLInDefaultBrowser(u)}catch(ex){window.open(u,"_blank")}});l.appendChild(s)}
+    l.title="点击复制";l.addEventListener("click",function(){copyText(fn);setStatus(true,"已复制: "+fn);setTimeout(function(){setStatus(true,"完成 — "+lastFonts.length+" 种字体")},1500)});output.appendChild(l)
   }
 
-  function clearOutput() {
-    output.innerHTML = "";
-    timestamp.textContent = "";
-    btnClear.style.display = "none";
-    btnCopy.style.display = "none";
-    panelTitle.textContent = "字体扫描器";
-    lastFonts = [];
-    if (scanHint) scanHint.style.display = "block";
+  function handleResult(r){
+    if(!r||r==="EvalScript error."){log("扫描出错","error");setStatus(false,"出错");onScanDone(false);return}
+    if(r==="ERROR:NO_DOCUMENT"){log("请先打开一个 PSD 文档","error");setStatus(false,"无文档");onScanDone(false);return}
+    if(r==="EMPTY"){log("没有找到文本图层","");setStatus(true,"完成 — 0 种字体");onScanDone(false);return}
+    if(r.indexOf("DEBUG:")===0){var p=r.split(":");log("未找到字体 — 总图层: "+p[1]+"，文本图层: "+p[2],"");setStatus(true,"完成 — 0 种字体");onScanDone();return}
+    var parts=r.split("|||"),docPath=parts[0],docName=parts[1],fonts=parts.slice(2);
+    lastDocName=docName;panelTitle.textContent=docName;log("文档: "+docName,"");log("找到 "+fonts.length+" 种字体（点击字体名可复制）:","success");
+    var fns=[];fonts.forEach(function(f,i){var p=f.split(":"),st=p.pop(),fn=p.join(":");fns.push(fn);logFont(i,fn,st)});
+    lastFonts=fns;setStatus(true,"完成 — "+fonts.length+" 种字体");showSaveArea(docPath);onScanDone(true)
   }
 
-  function log(msg, type) {
-    var line = document.createElement("p");
-    line.className = "log-line" + (type ? " " + type : "");
-    line.textContent = msg;
-    output.appendChild(line);
-    output.scrollTop = output.scrollHeight;
-  }
-
-  function logFont(index, fontName, status) {
-    var line = document.createElement("p");
-    line.className = "log-line clickable font-" + (status || "visible");
-
-    var eye = document.createElement("span");
-    eye.className = "eye-icon " + (status || "visible");
-
-    line.appendChild(eye);
-    line.appendChild(document.createTextNode((index + 1) + ". " + fontName));
-
-    // 缺失字体：后面加百度搜索按钮
-    if (status === "missing") {
-      var searchBtn = document.createElement("span");
-      searchBtn.className = "inline-search-btn";
-      searchBtn.textContent = "搜索";
-      searchBtn.title = "百度搜索: " + fontName;
-      searchBtn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        var url = "https://www.baidu.com/s?wd=" + encodeURIComponent(fontName);
-        try {
-          var cs = new CSInterface();
-          cs.openURLInDefaultBrowser(url);
-        } catch (ex) {
-          window.open(url, "_blank");
-        }
-      });
-      line.appendChild(searchBtn);
-    }
-
-    line.title = "点击复制";
-    line.addEventListener("click", function () {
-      copyText(fontName);
-      setStatus(true, "已复制: " + fontName);
-      setTimeout(function () { setStatus(true, "完成 — " + lastFonts.length + " 种字体"); }, 1500);
-    });
-    output.appendChild(line);
-  }
-
-  function copyText(text) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.left = "-9999px";
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-  }
-
-  function showTimestamp() {
-    var now = new Date();
-    var pad = function (n) { return n < 10 ? "0" + n : n; };
-    timestamp.textContent =
-      "扫描时间：" +
-      now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) +
-      " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
-  }
-
-  function onScanDone(hasFonts) {
-    showTimestamp();
-    btnClear.style.display = "inline-block";
-    if (hasFonts) btnCopy.style.display = "inline-block";
-    if (scanHint) scanHint.style.display = "none";
-  }
-
-  function handleResult(result) {
-    if (!result || result === "EvalScript error." || result === "EvalScript error") {
-      log("❌ 扫描出错", "error");
-      setStatus(false, "出错");
-      onScanDone(false);
-      return;
-    }
-    if (result === "ERROR:NO_DOCUMENT") {
-      log("⚠ 请先打开一个 PSD 文档", "error");
-      setStatus(false, "无文档");
-      onScanDone(false);
-      return;
-    }
-    if (result === "EMPTY") {
-      log("没有找到文本图层", "");
-      setStatus(true, "完成 — 0 种字体");
-      onScanDone(false);
-      return;
-    }
-    if (result.indexOf("DEBUG:") === 0) {
-      var p = result.split(":");
-      log("未找到字体 — 总图层: " + p[1] + "，文本图层: " + p[2], "");
-      setStatus(true, "完成 — 0 种字体");
-      onScanDone();
-      return;
-    }
-    var parts = result.split("|||");
-    var docName = parts[0];
-    var fonts = parts.slice(1);
-    panelTitle.textContent = docName;
-    log("📄 文档: " + docName, "");
-    log("✅ 找到 " + fonts.length + " 种字体（点击字体名可复制）:", "success");
-    var fontNames = [];
-    fonts.forEach(function (f, i) {
-      var p = f.split(":");
-      var status = p.pop();
-      var fontName = p.join(":");
-      fontNames.push(fontName);
-      logFont(i, fontName, status);
-    });
-    lastFonts = fontNames;
-    setStatus(true, "完成 — " + fonts.length + " 种字体");
-    onScanDone(true);
-  }
-
-  // ---- 扫描按钮 ----
-  document.getElementById("btnScan").addEventListener("click", function () {
-    clearOutput();
-    setStatus(true, "扫描中…");
-
-    var script = [
-      "(function(){",
-      '  var doc = app.activeDocument;',
-      '  if (!doc) return "ERROR:NO_DOCUMENT";',
-      '  // 一次性收集所有已安装字体（同时存 name 和 postScriptName）',
+  document.getElementById("btnScan").addEventListener("click",function(){
+    clearOutput();setStatus(true,"扫描中…");
+    var s=["(function(){",
+      '  var doc = app.activeDocument; if (!doc) return "ERROR:NO_DOCUMENT";',
       '  var installedFonts = {};',
-      '  try {',
-      '    var allFonts = app.fonts;',
-      '    for (var k = 0; k < allFonts.length; k++) {',
-      '      try {',
-      '        var tf = allFonts[k];',
-      '        if (tf.postScriptName) installedFonts[tf.postScriptName] = true;',
-      '        if (tf.name) installedFonts[tf.name] = true;',
-      '      } catch (e) {}',
-      '    }',
-      '  } catch (e) {}',
-      '  var list = [];',
-      '  var visMap = {};',
-      '  var textCount = 0;',
-      '  var totalLayers = 0;',
-      '  function has(list, val) {',
-      '    for (var k = 0; k < list.length; k++) {',
-      '      if (list[k] == val) return true;',
-      '    }',
-      '    return false;',
-      '  }',
-      '  function isInstalled(fn) { return installedFonts[fn] === true; }',
-      '  function mergeVis(fn, isVis) {',
-      '    if (!isInstalled(fn)) { visMap[fn] = "missing"; return; }',
-      '    var cur = visMap[fn];',
-      '    if (!cur) { visMap[fn] = isVis ? "visible" : "hidden"; return; }',
-      '    if (cur === "visible" && !isVis) visMap[fn] = "mixed";',
-      '    if (cur === "hidden" && isVis) visMap[fn] = "mixed";',
-      '  }',
-      '  function walk(lyrs) {',
-      '    for (var i = 0; i < lyrs.length; i++) {',
-      '      var l = lyrs[i];',
-      '      totalLayers++;',
-      '      if (l.typename == "LayerSet") { walk(l.layers); continue; }',
-      '      try {',
-      '        if (l.textItem && l.textItem.font) {',
-      '          textCount++;',
-      '          var fn = l.textItem.font;',
-      '          if (fn && !has(list, fn)) list.push(fn);',
-      '          mergeVis(fn, l.visible);',
-      '        }',
-      '      } catch (e) {}',
-      '    }',
-      '  }',
-      '  walk(doc.layers);',
-      '  if (list.length === 0) return "DEBUG:" + totalLayers + ":" + textCount;',
-      '  var out = [doc.name];',
-      '  for (var j = 0; j < list.length; j++) {',
-      '    var fn = list[j];',
-      '    out.push(fn + ":" + (visMap[fn] || "visible"));',
-      '  }',
+      '  try { var af = app.fonts; for (var k = 0; k < af.length; k++) { try { var tf = af[k]; if (tf.postScriptName) installedFonts[tf.postScriptName] = true; if (tf.name) installedFonts[tf.name] = true; } catch (e) {} } } catch (e) {}',
+      '  var list = [], visMap = {}, textCount = 0, totalLayers = 0;',
+      '  function has(arr,val){ for(var k=0;k<arr.length;k++) if(arr[k]==val) return true; return false; }',
+      '  function mergeVis(fn,isVis){ if(!installedFonts[fn]){visMap[fn]="missing";return;} var cur=visMap[fn]; if(!cur){visMap[fn]=isVis?"visible":"hidden";return;} if(cur==="visible"&&!isVis)visMap[fn]="mixed"; if(cur==="hidden"&&isVis)visMap[fn]="mixed"; }',
+      '  function walk(lyrs){ for(var i=0;i<lyrs.length;i++){ var l=lyrs[i]; totalLayers++; if(l.typename=="LayerSet"){walk(l.layers);continue;} try{ if(l.textItem&&l.textItem.font){ textCount++; var fn=l.textItem.font; if(fn&&!has(list,fn)) list.push(fn); mergeVis(fn,l.visible); } }catch(e){} } }',
+      '  walk(doc.layers); if(list.length===0) return "DEBUG:"+totalLayers+":"+textCount;',
+      '  var docPath=""; try{docPath=doc.fullName.fsName||doc.fullName.toString();}catch(e){}',
+      '  var out=[docPath,doc.name]; for(var j=0;j<list.length;j++){ var fn=list[j]; out.push(fn+":"+(visMap[fn]||"visible")); }',
       '  return out.join("|||");',
-      "})();",
-    ].join("\n");
-
-    try {
-      var cs = new CSInterface();
-      cs.evalScript(script, handleResult);
-    } catch (e) {
-      log("❌ CSInterface 调用失败: " + e.message, "error");
-      setStatus(false, "出错");
-      onScanDone(false);
-    }
+    "})();"].join("\n");
+    try{var cs=new CSInterface();cs.evalScript(s,handleResult)}catch(e){log("调用失败: "+e.message,"error");setStatus(false,"出错");onScanDone(false)}
   });
 
-  // ---- 清除按钮 ----
-  btnClear.addEventListener("click", function () {
-    output.innerHTML = '<p class="hint">扫描结果将显示在这里。</p>';
-    timestamp.textContent = "";
-    btnClear.style.display = "none";
-    btnCopy.style.display = "none";
-    panelTitle.textContent = "字体扫描器";
-    lastFonts = [];
-    if (scanHint) scanHint.style.display = "block";
-    setStatus(true, "就绪");
+  btnClear.addEventListener("click",function(){
+    output.innerHTML='<p class="hint">扫描结果将显示在这里。</p>';timestamp.textContent="";btnClear.style.display="none";btnCopy.style.display="none";
+    document.getElementById("saveArea").style.display="none";document.getElementById("bottomRow").style.display="none";
+    panelTitle.textContent="字体扫描器";lastFonts=[];if(scanHint)scanHint.style.display="block";setStatus(true,"就绪")
   });
 
-  // ---- 复制按钮 ----
-  btnCopy.addEventListener("click", function () {
-    if (lastFonts.length === 0) return;
-    copyText(lastFonts.join("\n"));
-    setStatus(true, "已复制 " + lastFonts.length + " 种字体到剪贴板");
-    setTimeout(function () { setStatus(true, "完成 — " + lastFonts.length + " 种字体"); }, 2000);
-  });
-
-  setStatus(true, "就绪");
-
-  // ---- 底部社交链接 ----
-  function openLink(url) {
-    try { new CSInterface().openURLInDefaultBrowser(url); } catch (e) { window.open(url, "_blank"); }
+  var savePath="";
+  function showSaveArea(dp){document.getElementById("saveArea").style.display="block";savePath=dp?dp.replace(/[^\\\/]+$/,""):"";document.getElementById("savePath").value=savePath||"（无法获取 PSD 路径，请手动选择）"}
+  function trimText(v){return (v||"").replace(/^\s+|\s+$/g,"")}
+  function joinPath(a,b){return trimText(a).replace(/[\\\/]+$/,"")+"\\"+b}
+  function safeFileName(n){return trimText(n||"Fonts").replace(/\.[^.]+$/,"").replace(/[\\\/:*?"<>|]+/g,"_")||"Fonts"}
+  function writeUtf8File(path,text){
+    var r;
+    if(window.cep&&cep.fs&&cep.encoding&&cep.encoding.UTF8){r=cep.fs.writeFile(path,text,cep.encoding.UTF8)}
+    else{r=cep.fs.writeFile(path,text)}
+    if(r&&r.err){throw new Error("写入文件失败: "+path+" ("+r.err+")")}
   }
-  document.getElementById("linkXhs").addEventListener("click", function () {
-    openLink("https://xhslink.com/m/3GMhPfTwF1o");
+  function readUtf8File(path){
+    if(window.cep&&cep.fs&&cep.encoding&&cep.encoding.UTF8){return cep.fs.readFile(path,cep.encoding.UTF8)}
+    return cep.fs.readFile(path)
+  }
+  function getWorkDir(){
+    var base="";
+    try{base=new CSInterface().getSystemPath(SystemPath.USER_DATA)}catch(e){}
+    base=base||savePath;
+    var dir=joinPath(base,"FontScanExport");
+    try{cep.fs.makedir(dir)}catch(e){}
+    return dir;
+  }
+  function exportScript(){
+    return [
+      "param([string]$FontsFile,[string]$Dest,[string]$ResultFile)",
+      "$ErrorActionPreference='Stop'",
+      "function Finish($obj){$obj|ConvertTo-Json -Depth 5 -Compress|Set-Content -LiteralPath $ResultFile -Encoding UTF8}",
+      "try{",
+      "function U16($b,$i){([int]$b[$i] -shl 8) -bor [int]$b[$i+1]}",
+      "function U32($b,$i){([int]$b[$i] -shl 24) -bor ([int]$b[$i+1] -shl 16) -bor ([int]$b[$i+2] -shl 8) -bor [int]$b[$i+3]}",
+      "function Tag($b,$i){[Text.Encoding]::ASCII.GetString($b,$i,4)}",
+      "function Norm($s){if($null -eq $s){return ''};[regex]::Replace($s.ToLowerInvariant(),'[^a-z0-9\\u4e00-\\u9fff]+','')}",
+      "function DecodeName($bytes,$platform){if($platform -eq 0 -or $platform -eq 3){[Text.Encoding]::BigEndianUnicode.GetString($bytes).Trim([char]0)}else{[Text.Encoding]::Default.GetString($bytes).Trim([char]0)}}",
+      "function ReadFontNames($path){",
+      "  $b=[IO.File]::ReadAllBytes($path);$offsets=@(0)",
+      "  if($b.Length -ge 12 -and (Tag $b 0) -eq 'ttcf'){$n=U32 $b 8;$offsets=@();for($i=0;$i -lt $n;$i++){$offsets+=U32 $b (12+4*$i)}}",
+      "  $out=New-Object System.Collections.Generic.List[string]",
+      "  foreach($base in $offsets){",
+      "    if($base+12 -gt $b.Length){continue};$num=U16 $b ($base+4);$nameOff=$null",
+      "    for($t=0;$t -lt $num;$t++){$rec=$base+12+16*$t;if($rec+16 -gt $b.Length){break};if((Tag $b $rec) -eq 'name'){$nameOff=$base+(U32 $b ($rec+8));break}}",
+      "    if($null -eq $nameOff -or $nameOff+6 -gt $b.Length){continue};$count=U16 $b ($nameOff+2);$storage=$nameOff+(U16 $b ($nameOff+4))",
+      "    for($r=0;$r -lt $count;$r++){",
+      "      $nr=$nameOff+6+12*$r;if($nr+12 -gt $b.Length){break};$nameId=U16 $b ($nr+6);if(1,2,4,6 -notcontains $nameId){continue}",
+      "      $platform=U16 $b $nr;$len=U16 $b ($nr+8);$off=U16 $b ($nr+10);$start=$storage+$off;if($len -le 0 -or $start+$len -gt $b.Length){continue}",
+      "      $chunk=New-Object byte[] $len;[Array]::Copy($b,$start,$chunk,0,$len);$v=DecodeName $chunk $platform;if(![string]::IsNullOrWhiteSpace($v)){[void]$out.Add($v)}",
+      "    }",
+      "  }",
+      "  $out|Select-Object -Unique",
+      "}",
+      "$wanted=@(Get-Content -LiteralPath $FontsFile -Encoding UTF8|ForEach-Object{$_.Trim()}|Where-Object{$_})",
+      "New-Item -ItemType Directory -Path $Dest -Force|Out-Null",
+      "$dirs=@((Join-Path $env:WINDIR 'Fonts'),(Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'))|Where-Object{Test-Path -LiteralPath $_}",
+      "$files=@();foreach($d in $dirs){$files+=Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue|Where-Object{$_.Extension -match '^\\.(ttf|otf|ttc)$'}}",
+      "$wantedInfo=@();foreach($font in $wanted){$wantedInfo+=[pscustomobject]@{Name=$font;Key=(Norm $font)}}",
+      "$matches=@{};foreach($w in $wantedInfo){$matches[$w.Name]=New-Object System.Collections.Generic.List[string]}",
+      "function AddMatch($font,$path){if($matches.ContainsKey($font)){[void]$matches[$font].Add($path)}}",
+      "foreach($f in $files){$baseKey=Norm $f.BaseName;foreach($w in $wantedInfo){if($baseKey -eq $w.Key){AddMatch $w.Name $f.FullName}}}",
+      "$alias=@{simsun=@('simsun.ttc');nsimsun=@('simsun.ttc');simsunextb=@('simsunb.ttf');simhei=@('simhei.ttf');simkai=@('simkai.ttf');kaiti=@('simkai.ttf');fangsong=@('simfang.ttf');simfang=@('simfang.ttf');microsoftyahei=@('msyh.ttc');microsoftyaheiui=@('msyh.ttc');microsoftyaheibold=@('msyhbd.ttc');microsoftyaheiuibold=@('msyhbd.ttc');microsoftyaheilight=@('msyhl.ttc');microsoftyaheiuilight=@('msyhl.ttc');dengxian=@('deng.ttf');dengxianbold=@('dengb.ttf');dengxianlight=@('dengl.ttf');microsoftjhenghei=@('msjh.ttc');microsoftjhengheiui=@('msjh.ttc');microsoftjhengheibold=@('msjhbd.ttc');microsoftjhengheiuibold=@('msjhbd.ttc');microsoftjhengheilight=@('msjhl.ttc');microsoftjhengheiuilight=@('msjhl.ttc');mingliu=@('mingliu.ttc');pmingliu=@('mingliu.ttc');mingliuextb=@('mingliub.ttc');pmingliuextb=@('mingliub.ttc');kaiu=@('kaiu.ttf')}",
+      "foreach($w in $wantedInfo){if($matches[$w.Name].Count -eq 0 -and $alias.ContainsKey($w.Key)){foreach($fn in $alias[$w.Key]){foreach($f in $files){if($f.Name.ToLowerInvariant() -eq $fn){AddMatch $w.Name $f.FullName}}}}}",
+      "$records=@();foreach($f in $files){",
+      "  $need=@($wantedInfo|Where-Object{$matches[$_.Name].Count -eq 0});if($need.Count -eq 0){break}",
+      "  try{$names=@($f.BaseName)+@(ReadFontNames $f.FullName);$keys=@($names|ForEach-Object{Norm $_}|Where-Object{$_});$rec=[pscustomobject]@{Path=$f.FullName;Keys=$keys};$records+=$rec;foreach($w in $need){if($keys -contains $w.Key){AddMatch $w.Name $f.FullName}}}catch{}",
+      "}",
+      "$need=@($wantedInfo|Where-Object{$matches[$_.Name].Count -eq 0})",
+      "foreach($w in $need){if($w.Key.Length -ge 5){$fallback=@($records|Where-Object{$hit=$false;foreach($k in $_.Keys){if($k.Length -ge 5 -and ($k.Contains($w.Key) -or $w.Key.Contains($k))){$hit=$true;break}};$hit});foreach($m in $fallback){AddMatch $w.Name $m.Path}}}",
+      "$copied=New-Object System.Collections.Generic.List[string];$missing=New-Object System.Collections.Generic.List[string];$seen=New-Object System.Collections.Generic.HashSet[string]",
+      "foreach($w in $wantedInfo){",
+      "  $paths=@($matches[$w.Name]|Select-Object -Unique);if($paths.Count -eq 0){[void]$missing.Add($w.Name);continue}",
+      "  foreach($path in $paths){$leaf=[IO.Path]::GetFileName($path);if($seen.Add($leaf.ToLowerInvariant())){Copy-Item -LiteralPath $path -Destination (Join-Path $Dest $leaf) -Force;[void]$copied.Add($path)}}",
+      "}",
+      "Finish ([ordered]@{ok=$true;copied=$copied.Count;missing=@($missing);files=@($copied);dest=$Dest})",
+      "}catch{Finish ([ordered]@{ok=$false;error=$_.Exception.Message;dest=$Dest})}",
+      ""
+    ].join("\r\n")
+  }
+  function quoteCmdPath(p){return '"'+String(p).replace(/"/g,'""')+'"'}
+  function exportCmd(scriptFile,fontsFile,dest,resultFile,logFile,startedFile){
+    var ps="C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
+    return [
+      "@echo off",
+      "chcp 65001 >nul",
+      "echo started > "+quoteCmdPath(startedFile),
+      quoteCmdPath(ps)+" -NoProfile -ExecutionPolicy Bypass -File "+quoteCmdPath(scriptFile)+" -FontsFile "+quoteCmdPath(fontsFile)+" -Dest "+quoteCmdPath(dest)+" -ResultFile "+quoteCmdPath(resultFile)+" > "+quoteCmdPath(logFile)+" 2>&1",
+      "if errorlevel 1 echo powershell exit %errorlevel% >> "+quoteCmdPath(logFile),
+      ""
+    ].join("\r\n")
+  }
+  document.getElementById("btnPickFolder").addEventListener("click",function(){
+    try{var r=cep.fs.showOpenDialog(false,true,"选择导出文件夹",savePath||undefined);if(r&&r.data&&r.data.length>0){savePath=r.data[0];document.getElementById("savePath").value=savePath}}
+    catch(e){var p=prompt("请输入导出路径:",savePath);if(p){savePath=p;document.getElementById("savePath").value=savePath}}
   });
-  document.getElementById("linkZcool").addEventListener("click", function () {
-    openLink("https://www.zcool.com.cn/u/19689455");
+
+  document.getElementById("btnExport").addEventListener("click",function(){
+    var h=document.getElementById("saveHint");
+    savePath=trimText(document.getElementById("savePath").value);
+    if(!savePath||savePath.indexOf("（")===0){h.textContent="请先选择导出文件夹";h.className="save-hint error";return}
+    if(lastFonts.length===0){h.textContent="没有可导出的字体";h.className="save-hint error";return}
+    var name=safeFileName(lastDocName),dest=joinPath(savePath,name+"_Fonts");
+    try{cep.fs.makedir(dest)}catch(e){}
+    try{
+      h.textContent="导出中…";h.className="save-hint";setStatus(true,"导出中…");
+      var work=getWorkDir(),stamp=(new Date()).getTime(),fontsFile=joinPath(work,"fonts_"+stamp+".txt"),
+          scriptFile=joinPath(work,"export_"+stamp+".ps1"),cmdFile=joinPath(work,"export_"+stamp+".cmd"),
+          resultFile=joinPath(work,"result_"+stamp+".json"),logFile=joinPath(work,"export_"+stamp+".log"),
+          startedFile=joinPath(work,"started_"+stamp+".txt");
+      writeUtf8File(fontsFile,lastFonts.join("\r\n"));
+      writeUtf8File(scriptFile,exportScript());
+      writeUtf8File(cmdFile,exportCmd(scriptFile,fontsFile,dest,resultFile,logFile,startedFile));
+      var cmdArgs="/d /s /c "+quoteCmdPath(cmdFile);
+      var pr=cep.process.createProcess("C:\\Windows\\System32\\cmd.exe",cmdArgs);
+      if(pr&&pr.err){throw new Error("启动 PowerShell 失败: "+pr.err)}
+      var started=(new Date()).getTime();
+      var sawStarted=false,retriedLaunch=false;
+      var timer=setInterval(function(){
+        try{
+          if(!sawStarted){var sr=readUtf8File(startedFile);sawStarted=!!(sr&&!sr.err&&sr.data)}
+          if(!sawStarted&&!retriedLaunch&&(new Date()).getTime()-started>3000){
+            retriedLaunch=true;
+            try{cep.process.createProcess("C:\\Windows\\System32\\cmd.exe","/d","/c",cmdFile)}catch(retryErr){}
+            try{cep.process.createProcess("C:\\Windows\\System32\\cmd.exe",["/d","/c",cmdFile])}catch(retryErr2){}
+          }
+          var rd=readUtf8File(resultFile);
+          if(rd&&!rd.err&&rd.data){
+            clearInterval(timer);
+            var data=JSON.parse(rd.data.replace(/^\uFEFF/,""));
+            if(!data.ok){h.textContent="导出失败";h.className="save-hint error";log("导出失败: "+data.error,"error");setStatus(false,"导出失败");return}
+            var miss=data.missing||[];
+            h.textContent="已导出 "+data.copied+" 个文件";h.className=data.copied>0?"save-hint success":"save-hint error";
+            log("字体文件已导出到: "+data.dest,"success");
+            if(miss.length){log("未找到字体文件: "+miss.join(", "),"error")}
+            setStatus(true,"导出完成 — "+data.copied+" 个文件");
+          }else if((new Date()).getTime()-started>120000){
+            clearInterval(timer);
+            var lr=readUtf8File(logFile),detail=lr&&!lr.err&&lr.data?(" 日志: "+lr.data.replace(/\s+/g," ").slice(0,220)):"";
+            h.textContent="导出超时";h.className="save-hint error";setStatus(false,"导出超时");
+            log("导出超时，后台进程"+(sawStarted?"已启动但未返回结果。":"可能没有启动。")+detail,"error")
+          }
+        }catch(pollErr){
+          if((new Date()).getTime()-started>120000){
+            clearInterval(timer);h.textContent="导出失败";h.className="save-hint error";setStatus(false,"导出失败");log("读取导出结果失败: "+pollErr.message,"error")
+          }
+        }
+      },800);
+    }catch(e){h.textContent="导出失败";h.className="save-hint error";setStatus(false,"导出失败");log("导出失败: "+e.message,"error")}
   });
+
+  btnCopy.addEventListener("click",function(){if(lastFonts.length===0)return;copyText(lastFonts.join("\n"));setStatus(true,"已复制 "+lastFonts.length+" 种字体到剪贴板");setTimeout(function(){setStatus(true,"完成 — "+lastFonts.length+" 种字体")},2000)});
+  document.getElementById("btnCopyLog").addEventListener("click",function(){var ls=output.querySelectorAll(".log-line"),t=[];for(var i=0;i<ls.length;i++)t.push(ls[i].textContent);copyText(t.join("\n"));setStatus(true,"日志已复制");setTimeout(function(){setStatus(true,"完成 — "+lastFonts.length+" 种字体")},1500)});
+  setStatus(true,"就绪");
+  function openLink(u){try{new CSInterface().openURLInDefaultBrowser(u)}catch(e){window.open(u,"_blank")}}
+  document.getElementById("linkXhs").addEventListener("click",function(){openLink("https://xhslink.com/m/3GMhPfTwF1o")});
+  document.getElementById("linkZcool").addEventListener("click",function(){openLink("https://www.zcool.com.cn/u/19689455")});
 })();

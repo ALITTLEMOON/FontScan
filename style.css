@@ -131,7 +131,6 @@ body {
   font-size: 10px;
   color: #555;
   margin: 0;
-  text-align: right;
 }
 
 /* 输出区 */
@@ -148,6 +147,8 @@ body {
   overflow-x: hidden;
   word-wrap: break-word;
   word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .output-area .hint {
@@ -281,6 +282,65 @@ body {
 .inline-search-btn:hover {
   background: rgba(253, 216, 53, 0.25);
   color: #fff;
+}
+
+/* 导出区域 */
+.save-area {
+  padding: 12px;
+  background: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.save-header {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ccc;
+}
+.save-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.save-path {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #999;
+  background: #1e1e1e;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  outline: none;
+}
+.save-hint {
+  font-size: 11px;
+  color: #999;
+}
+.save-hint.success { color: #4caf50; }
+.save-hint.error   { color: #f44336; }
+
+/* 底部信息行 */
+.bottom-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.log-copy-btn {
+  padding: 2px 10px;
+  font-size: 10px;
+  color: #888;
+  background: #333;
+  border: 1px solid #444;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.log-copy-btn:hover {
+  color: #ccc;
+  background: #444;
 }
 
 /* ===== 底部 ===== */

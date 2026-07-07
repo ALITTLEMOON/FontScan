@@ -27,7 +27,22 @@
     <div id="output" class="output-area">
       <p class="hint">扫描结果将显示在这里。</p>
     </div>
-    <p class="timestamp" id="timestamp"></p>
+    <div class="bottom-row" id="bottomRow" style="display:none">
+      <button id="btnCopyLog" class="log-copy-btn">📋 复制日志</button>
+      <p class="timestamp" id="timestamp"></p>
+    </div>
+
+    <div id="saveArea" class="save-area" style="display:none">
+      <div class="save-header">💾 导出字体文件</div>
+      <div class="save-row">
+        <input type="text" id="savePath" class="save-path" placeholder="选择或输入导出路径" />
+        <button id="btnPickFolder" class="secondary-btn">选择文件夹</button>
+      </div>
+      <div class="save-row">
+        <button id="btnExport" class="primary-btn">导出选中字体</button>
+        <span class="save-hint" id="saveHint"></span>
+      </div>
+    </div>
   </main>
 
   <footer class="panel-footer">
@@ -39,7 +54,7 @@
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="8,9 16,9 11,15 16,15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </span>
     </div>
-    <small>v1.0.0 · CEP Panel</small>
+    <small>by 囿于宇宙 · v1.0.0</small>
   </footer>
 
   <script src="js/libs/CSInterface.js"></script>
