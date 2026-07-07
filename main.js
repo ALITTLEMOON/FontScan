@@ -10,8 +10,10 @@
   var scanHint = document.getElementById("scanHint");
   var output = document.getElementById("output");
   var timestamp = document.getElementById("timestamp");
+  var btnCopy = document.getElementById("btnCopy");
   var btnClear = document.getElementById("btnClear");
   var panelTitle = document.getElementById("panelTitle");
+  var lastFonts = [];
 
   function setStatus(online, text) {
     statusDot.className = online ? "status-dot" : "status-dot off";
@@ -22,7 +24,9 @@
     output.innerHTML = "";
     timestamp.textContent = "";
     btnClear.style.display = "none";
+    btnCopy.style.display = "none";
     panelTitle.textContent = "字体扫描器";
+    lastFonts = [];
     if (scanHint) scanHint.style.display = "block";
   }
 
@@ -34,6 +38,30 @@
     output.scrollTop = output.scrollHeight;
   }
 
+  function logFont(index, fontName) {
+    var line = document.createElement("p");
+    line.className = "log-line success clickable";
+    line.textContent = (index + 1) + ". " + fontName;
+    line.title = "点击复制";
+    line.addEventListener("click", function () {
+      copyText(fontName);
+      setStatus(true, "已复制: " + fontName);
+      setTimeout(function () { setStatus(true, "完成 — " + lastFonts.length + " 种字体"); }, 1500);
+    });
+    output.appendChild(line);
+  }
+
+  function copyText(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  }
+
   function showTimestamp() {
     var now = new Date();
     var pad = function (n) { return n < 10 ? "0" + n : n; };
@@ -43,9 +71,10 @@
       " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
   }
 
-  function onScanDone() {
+  function onScanDone(hasFonts) {
     showTimestamp();
     btnClear.style.display = "inline-block";
+    if (hasFonts) btnCopy.style.display = "inline-block";
     if (scanHint) scanHint.style.display = "none";
   }
 
@@ -53,19 +82,19 @@
     if (!result || result === "EvalScript error." || result === "EvalScript error") {
       log("❌ 扫描出错", "error");
       setStatus(false, "出错");
-      onScanDone();
+      onScanDone(false);
       return;
     }
     if (result === "ERROR:NO_DOCUMENT") {
       log("⚠ 请先打开一个 PSD 文档", "error");
       setStatus(false, "无文档");
-      onScanDone();
+      onScanDone(false);
       return;
     }
     if (result === "EMPTY") {
       log("没有找到文本图层", "");
       setStatus(true, "完成 — 0 种字体");
-      onScanDone();
+      onScanDone(false);
       return;
     }
     if (result.indexOf("DEBUG:") === 0) {
@@ -80,12 +109,13 @@
     var fonts = parts.slice(1);
     panelTitle.textContent = docName;
     log("📄 文档: " + docName, "");
-    log("✅ 找到 " + fonts.length + " 种字体:", "success");
+    log("✅ 找到 " + fonts.length + " 种字体（点击字体名可复制）:", "success");
     fonts.forEach(function (f, i) {
-      log((i + 1) + ". " + f, "success");
+      logFont(i, f);
     });
+    lastFonts = fonts;
     setStatus(true, "完成 — " + fonts.length + " 种字体");
-    onScanDone();
+    onScanDone(true);
   }
 
   // ---- 扫描按钮 ----
@@ -132,7 +162,7 @@
     } catch (e) {
       log("❌ CSInterface 调用失败: " + e.message, "error");
       setStatus(false, "出错");
-      onScanDone();
+      onScanDone(false);
     }
   });
 
@@ -141,9 +171,19 @@
     output.innerHTML = '<p class="hint">扫描结果将显示在这里。</p>';
     timestamp.textContent = "";
     btnClear.style.display = "none";
+    btnCopy.style.display = "none";
     panelTitle.textContent = "字体扫描器";
+    lastFonts = [];
     if (scanHint) scanHint.style.display = "block";
     setStatus(true, "就绪");
+  });
+
+  // ---- 复制按钮 ----
+  btnCopy.addEventListener("click", function () {
+    if (lastFonts.length === 0) return;
+    copyText(lastFonts.join("\n"));
+    setStatus(true, "已复制 " + lastFonts.length + " 种字体到剪贴板");
+    setTimeout(function () { setStatus(true, "完成 — " + lastFonts.length + " 种字体"); }, 2000);
   });
 
   setStatus(true, "就绪");

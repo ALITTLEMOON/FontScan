@@ -167,6 +167,19 @@ body {
   color: #f44336;
 }
 
+.output-area .log-line.clickable {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 3px 6px;
+  margin: 1px 0;
+  transition: background 0.15s;
+}
+
+.output-area .log-line.clickable:hover {
+  background: #3784f0;
+  color: #fff;
+}
+
 /* ===== 底部 ===== */
 .panel-footer {
   padding: 8px 20px;
