@@ -167,6 +167,11 @@ body {
   color: #f44336;
 }
 
+.output-area .log-line.font-visible { color: #4caf50; }
+.output-area .log-line.font-hidden  { color: #f44336; }
+.output-area .log-line.font-mixed  { color: #ff9800; }
+.output-area .log-line.font-missing { color: #fdd835; }
+
 .output-area .log-line.clickable {
   cursor: pointer;
   border-radius: 3px;
@@ -178,6 +183,86 @@ body {
 .output-area .log-line.clickable:hover {
   background: #3784f0;
   color: #fff;
+}
+
+/* 眼睛图标 — 模拟 PS 图层可见性 */
+.eye-icon {
+  display: inline-block;
+  width: 16px;
+  height: 11px;
+  border: 1.5px solid #999;
+  border-radius: 50%;
+  position: relative;
+  margin-right: 8px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.eye-icon::after {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #999;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+/* 可见 — 睁眼 绿色 */
+.eye-icon.visible {
+  border-color: #4caf50;
+}
+.eye-icon.visible::after {
+  background: #4caf50;
+}
+/* 隐藏 — 闭眼 红色斜线 */
+.eye-icon.hidden {
+  border-color: #f44336;
+}
+.eye-icon.hidden::after {
+  display: none;
+}
+.eye-icon.hidden::before {
+  content: "";
+  display: block;
+  width: 130%;
+  height: 1.5px;
+  background: #f44336;
+  position: absolute;
+  top: 50%;
+  left: -15%;
+  transform: translateY(-50%) rotate(-45deg);
+}
+/* 混合 — 半眼 橙色 */
+.eye-icon.mixed {
+  border-color: #ff9800;
+}
+.eye-icon.mixed::after {
+  background: #ff9800;
+  width: 3px;
+  height: 3px;
+}
+
+/* 缺失 — 问号 黄色 */
+.eye-icon.missing {
+  border-color: #fdd835;
+}
+.eye-icon.missing::after {
+  display: none;
+}
+.eye-icon.missing::before {
+  content: "?";
+  display: block;
+  font-size: 10px;
+  font-weight: bold;
+  color: #fdd835;
+  line-height: 11px;
+  text-align: center;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
 /* ===== 底部 ===== */

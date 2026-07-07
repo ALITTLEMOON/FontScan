@@ -38,10 +38,15 @@
     output.scrollTop = output.scrollHeight;
   }
 
-  function logFont(index, fontName) {
+  function logFont(index, fontName, status) {
     var line = document.createElement("p");
-    line.className = "log-line success clickable";
-    line.textContent = (index + 1) + ". " + fontName;
+    line.className = "log-line clickable font-" + (status || "visible");
+
+    var eye = document.createElement("span");
+    eye.className = "eye-icon " + (status || "visible");
+
+    line.appendChild(eye);
+    line.appendChild(document.createTextNode((index + 1) + ". " + fontName));
     line.title = "点击复制";
     line.addEventListener("click", function () {
       copyText(fontName);
@@ -110,10 +115,15 @@
     panelTitle.textContent = docName;
     log("📄 文档: " + docName, "");
     log("✅ 找到 " + fonts.length + " 种字体（点击字体名可复制）:", "success");
+    var fontNames = [];
     fonts.forEach(function (f, i) {
-      logFont(i, f);
+      var p = f.split(":");
+      var status = p.pop();
+      var fontName = p.join(":");
+      fontNames.push(fontName);
+      logFont(i, fontName, status);
     });
-    lastFonts = fonts;
+    lastFonts = fontNames;
     setStatus(true, "完成 — " + fonts.length + " 种字体");
     onScanDone(true);
   }
@@ -127,7 +137,20 @@
       "(function(){",
       '  var doc = app.activeDocument;',
       '  if (!doc) return "ERROR:NO_DOCUMENT";',
+      '  // 一次性收集所有已安装字体（同时存 name 和 postScriptName）',
+      '  var installedFonts = {};',
+      '  try {',
+      '    var allFonts = app.fonts;',
+      '    for (var k = 0; k < allFonts.length; k++) {',
+      '      try {',
+      '        var tf = allFonts[k];',
+      '        if (tf.postScriptName) installedFonts[tf.postScriptName] = true;',
+      '        if (tf.name) installedFonts[tf.name] = true;',
+      '      } catch (e) {}',
+      '    }',
+      '  } catch (e) {}',
       '  var list = [];',
+      '  var visMap = {};',
       '  var textCount = 0;',
       '  var totalLayers = 0;',
       '  function has(list, val) {',
@@ -135,6 +158,14 @@
       '      if (list[k] == val) return true;',
       '    }',
       '    return false;',
+      '  }',
+      '  function isInstalled(fn) { return installedFonts[fn] === true; }',
+      '  function mergeVis(fn, isVis) {',
+      '    if (!isInstalled(fn)) { visMap[fn] = "missing"; return; }',
+      '    var cur = visMap[fn];',
+      '    if (!cur) { visMap[fn] = isVis ? "visible" : "hidden"; return; }',
+      '    if (cur === "visible" && !isVis) visMap[fn] = "mixed";',
+      '    if (cur === "hidden" && isVis) visMap[fn] = "mixed";',
       '  }',
       '  function walk(lyrs) {',
       '    for (var i = 0; i < lyrs.length; i++) {',
@@ -146,13 +177,19 @@
       '          textCount++;',
       '          var fn = l.textItem.font;',
       '          if (fn && !has(list, fn)) list.push(fn);',
+      '          mergeVis(fn, l.visible);',
       '        }',
       '      } catch (e) {}',
       '    }',
       '  }',
       '  walk(doc.layers);',
       '  if (list.length === 0) return "DEBUG:" + totalLayers + ":" + textCount;',
-      '  return doc.name + "|||" + list.join("|||");',
+      '  var out = [doc.name];',
+      '  for (var j = 0; j < list.length; j++) {',
+      '    var fn = list[j];',
+      '    out.push(fn + ":" + (visMap[fn] || "visible"));',
+      '  }',
+      '  return out.join("|||");',
       "})();",
     ].join("\n");
 
